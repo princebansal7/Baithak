@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect, useCallback } from 'react';
-import { ArrowRight, RotateCcw } from 'lucide-react';
+import { ArrowRight, RotateCcw, Check } from 'lucide-react';
 import { Choice } from '../../types';
 import SpinBottleGame from '../SpinBottle/SpinBottleGame';
 import { Player } from '../SpinBottle/PeopleSetup';
@@ -77,46 +77,58 @@ const ComboGame: React.FC<ComboGameProps> = ({ choices, onRecordResult, soundEna
     setStep('bottle');
   }, []);
 
+  const steps = [
+    { id: 'bottle', label: 'Who’s up', done: step !== 'bottle', detail: currentPlayer?.name },
+    { id: 'wheel', label: 'What they do', done: step === 'result', detail: currentChoice?.label },
+  ];
+
   return (
-    <div className="flex flex-col items-center gap-4">
-      {/* Progress */}
-      <div className="flex items-center gap-2 text-xs font-bold text-stone-500 dark:text-stone-400 select-none">
-        <span className={step === 'bottle' ? 'text-crimson-600 dark:text-crimson-400' : ''}>1. Pick a person</span>
-        <ArrowRight size={12} />
-        <span className={step === 'wheel' || step === 'result' ? 'text-crimson-600 dark:text-crimson-400' : ''}>
-          2. Spin for a challenge
-        </span>
-      </div>
+    <div className="flex flex-col gap-5">
+      {/* Progress: two real steps, so they're numbered */}
+      <ol className="grid grid-cols-2 gap-2 max-w-xl w-full mx-auto select-none" aria-label="Round progress">
+        {steps.map((st, i) => {
+          const active = step === st.id || (st.id === 'wheel' && step === 'result');
+          return (
+            <li
+              key={st.id}
+              aria-current={step === st.id ? 'step' : undefined}
+              className={`flex items-center gap-2.5 px-3 py-2.5 rounded-xl ${active ? 'bg-[var(--paper)] ring-1 ring-[var(--border-color)] shadow-[0_2px_0_var(--border-color)]' : 'opacity-60'}`}
+            >
+              <span className={`w-7 h-7 rounded-full flex items-center justify-center text-sm font-bold flex-shrink-0 ${st.done ? 'bg-mor-600 text-white' : active ? 'bg-crimson-600 text-white' : 'bg-[var(--raised)] text-stone-500'}`}>
+                {st.done ? <Check size={15} /> : i + 1}
+              </span>
+              <span className="min-w-0 leading-tight">
+                <span className="block font-semibold text-stone-900 dark:text-stone-100">{st.label}</span>
+                {st.done && st.detail && <span className="block text-sm text-stone-500 dark:text-stone-400 truncate">{st.detail}</span>}
+              </span>
+            </li>
+          );
+        })}
+      </ol>
 
       {step === 'bottle' && (
         <div className="w-full flex flex-col items-center gap-4">
           <SpinBottleGame soundEnabled={soundEnabled} isDark={isDark} onWinner={handleBottleWinner} />
           {currentPlayer && (
-            <button
-              onClick={goToWheelNow}
-              className="flex items-center gap-1.5 px-6 py-2.5 rounded-xl font-bold text-sm border-2 border-transparent bg-crimson-600 text-white hover:-translate-y-0.5 active:translate-y-0 transition-all"
-            >
-              Continue with {currentPlayer.name} <ArrowRight size={14} />
+            <button onClick={goToWheelNow} className="btn-primary !min-h-[50px] !px-6">
+              Spin the wheel for {currentPlayer.name} <ArrowRight size={16} />
             </button>
           )}
         </div>
       )}
 
       {step === 'wheel' && currentPlayer && (
-        <div className="w-full flex flex-col items-center gap-4">
-          <div className="glass-card px-5 py-2.5 inline-flex items-center gap-2 font-display text-sm text-stone-900 dark:text-white">
-            Spinning for
-            <span style={{ color: currentPlayer.color }}>{currentPlayer.name}</span>
-          </div>
-          <div className="glass-card p-4 sm:p-6 w-full" style={{ maxWidth: 620 }}>
-            <div className="w-full" style={{ maxWidth: 560, margin: '0 auto' }}>
-              <SpinWheel
-                choices={choices}
-                onSpinComplete={handleWheelSpinComplete}
-                soundEnabled={soundEnabled}
-                isDark={isDark}
-              />
-            </div>
+        <div className="glass-card p-4 sm:p-8 w-full max-w-[680px] mx-auto flex flex-col items-center gap-4">
+          <p className="text-lg text-stone-600 dark:text-stone-300">
+            Spinning a challenge for <span className="font-display text-2xl" style={{ color: currentPlayer.color }}>{currentPlayer.name}</span>
+          </p>
+          <div className="w-full" style={{ maxWidth: 560 }}>
+            <SpinWheel
+              choices={choices}
+              onSpinComplete={handleWheelSpinComplete}
+              soundEnabled={soundEnabled}
+              isDark={isDark}
+            />
           </div>
         </div>
       )}
@@ -124,50 +136,26 @@ const ComboGame: React.FC<ComboGameProps> = ({ choices, onRecordResult, soundEna
       {step === 'result' && currentPlayer && currentChoice && (
         <>
           <Confetti />
-          <div
-            className="w-full max-w-sm rounded-3xl overflow-hidden"
-            style={{ background: 'var(--paper)', border: '3px solid var(--ink)', boxShadow: '8px 8px 0 var(--shadow-color)' }}
-          >
-            <div
-              className="h-2.5 w-full"
-              style={{ backgroundImage: `repeating-linear-gradient(45deg, ${currentChoice.color} 0 10px, var(--ink) 10px 20px)` }}
-            />
-            <div className="p-8 pt-7 flex flex-col items-center text-center gap-5">
-              <div
-                className="w-16 h-16 rounded-full flex items-center justify-center border-[3px] font-display text-xl text-white"
-                style={{ background: currentPlayer.color, borderColor: 'var(--ink)' }}
+          <div className="glass-card w-full max-w-md mx-auto overflow-hidden">
+            <div className="dhurrie h-4" />
+            <div className="p-7 flex flex-col items-center text-center gap-5">
+              <span
+                className="w-16 h-16 rounded-full flex items-center justify-center font-display text-2xl pt-1 text-white"
+                style={{ background: currentPlayer.color, boxShadow: '0 3px 0 rgba(26,23,64,0.3)' }}
               >
                 {currentPlayer.name[0]?.toUpperCase()}
-              </div>
-
+              </span>
               <div className="space-y-3 w-full">
-                <p className="text-xs font-bold uppercase tracking-[0.2em] text-stone-500 dark:text-stone-400">
-                  {currentPlayer.name}'s challenge
-                </p>
-
-                <div
-                  className="px-6 py-4 rounded-2xl border-[3px]"
-                  style={{ background: currentChoice.color, borderColor: 'var(--ink)' }}
-                >
-                  <h2 className="font-display text-2xl text-white leading-tight break-words">
-                    {currentChoice.label}
-                  </h2>
+                <p className="text-stone-500 dark:text-stone-400">{currentPlayer.name}’s challenge</p>
+                <div className="px-6 py-5 rounded-2xl" style={{ background: currentChoice.color, boxShadow: '0 3px 0 rgba(26,23,64,0.3)' }}>
+                  <h2 className="font-display text-3xl text-white leading-tight break-words">{currentChoice.label}</h2>
                 </div>
-
                 {currentChoice.description && (
-                  <div className="mt-1 px-4 py-3 rounded-xl border-2 border-stone-300 dark:border-stone-600">
-                    <p className="text-base text-stone-700 dark:text-stone-200 leading-relaxed font-medium">
-                      {currentChoice.description}
-                    </p>
-                  </div>
+                  <p className="text-lg text-stone-700 dark:text-stone-200 leading-relaxed px-2">{currentChoice.description}</p>
                 )}
               </div>
-
-              <button
-                onClick={nextTurn}
-                className="flex items-center gap-1.5 px-6 py-2.5 rounded-xl font-bold text-sm border-2 border-transparent bg-crimson-600 text-white hover:-translate-y-0.5 active:translate-y-0 transition-all"
-              >
-                <RotateCcw size={14} /> Next Turn
+              <button onClick={nextTurn} className="btn-primary w-full !min-h-[50px]">
+                <RotateCcw size={16} /> Next turn
               </button>
             </div>
           </div>

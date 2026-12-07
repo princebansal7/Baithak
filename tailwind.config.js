@@ -47,26 +47,29 @@ export default {
         'gradient-conic': 'conic-gradient(from 180deg at 50% 50%, var(--tw-gradient-stops))',
       },
       fontFamily: {
-        display: ['"Archivo Black"', '"Space Grotesk"', 'system-ui', 'sans-serif'],
-        sans: ['"Space Grotesk"', 'system-ui', 'sans-serif'],
+        display: ['"Yatra One"', 'Mukta', 'system-ui', 'sans-serif'],
+        sans: ['Mukta', 'system-ui', 'sans-serif'],
       },
       colors: {
-        // indigo accent (kept the `crimson` name so components don't need renaming) + cool slate neutrals
+        // Baithak palette. Names kept (crimson/stone/mustard) so components don't need renaming:
+        // crimson = rani pink (primary action), stone = kajal-indigo neutrals, mustard = marigold.
         crimson: {
-          50: '#eef2ff', 100: '#e0e7ff', 200: '#c7d2fe', 300: '#a5b4fc',
-          400: '#818cf8', 500: '#6366f1', 600: '#4f46e5', 700: '#4338ca',
-          800: '#3730a3', 900: '#312e81',
+          50: '#fdf0f5', 100: '#fbdbe7', 200: '#f7b5cd', 300: '#f080a9',
+          400: '#e74d86', 500: '#dc2a6c', 600: '#c2185b', 700: '#a3124b',
+          800: '#7f0e3b', 900: '#5c0a2b',
         },
         stone: {
-          50: '#f8fafc', 100: '#f1f5f9', 200: '#e2e8f0', 300: '#cbd5e1',
-          400: '#94a3b8', 500: '#64748b', 600: '#475569', 700: '#334155',
-          800: '#1e293b', 900: '#0f172a', 950: '#020617',
+          50: '#f7f6fc', 100: '#eeecf7', 200: '#dfdcee', 300: '#c6c2dc',
+          400: '#9d98bb', 500: '#726d96', 600: '#544f78', 700: '#3d3963',
+          800: '#28254f', 900: '#1a1740', 950: '#110f2e',
         },
         mustard: {
-          50: '#fff9e0', 100: '#fef0b8', 200: '#fde28a', 300: '#fcd45c',
-          400: '#f8c62e', 500: '#f2b705', 600: '#d4a002', 700: '#a67c02',
-          800: '#7a5b02', 900: '#4d3a01',
+          50: '#fff8e6', 100: '#feecbf', 200: '#fcdb8a', 300: '#f9c955',
+          400: '#f5b52e', 500: '#f2a516', 600: '#d4880b', 700: '#a8680a',
+          800: '#7a4b0a', 900: '#4d2f06',
         },
+        neel: { 400: '#5b67c4', 500: '#3a479e', 600: '#23307a', 700: '#1b2563', 800: '#141c4c' },
+        mor:  { 400: '#2fa3a1', 500: '#14908e', 600: '#0e7c7b', 700: '#0a6362' },
       },
     },
   },

@@ -122,17 +122,17 @@ const ChoicePanel: React.FC<ChoicePanelProps> = ({ choices, onChange }) => {
             value={inputValue}
             onChange={(e) => setInputValue(e.target.value)}
             onKeyDown={handleKeyDown}
-            placeholder="Type a choice and press Enter…"
+            placeholder="Add a choice"
             maxLength={60}
-            className="flex-1 bg-white dark:bg-stone-900 border-2 border-stone-300 dark:border-stone-600 focus:border-crimson-600 rounded-xl px-4 py-2.5 text-sm text-stone-900 dark:text-white placeholder-stone-400 dark:placeholder-stone-500 outline-none transition-all min-w-0"
+            className="field flex-1"
             aria-label="New choice"
           />
 
           {/* Bulk import */}
           <button
             onClick={() => setShowBulk(true)}
-            className="flex-shrink-0 w-9 h-9 rounded-xl flex items-center justify-center border-2 border-stone-300 dark:border-stone-600 hover:border-crimson-600 text-stone-600 dark:text-stone-400 hover:text-crimson-600 dark:hover:text-crimson-400 transition-all duration-150"
-            title="Bulk import"
+            className="icon-btn flex-shrink-0 !w-11 !h-11"
+            title="Paste a list"
             aria-label="Bulk import choices"
           >
             <Import size={15} />
@@ -148,7 +148,7 @@ const ChoicePanel: React.FC<ChoicePanelProps> = ({ choices, onChange }) => {
                 exit={{ opacity: 0, scale: 0.8 }}
                 transition={{ duration: 0.15 }}
                 onClick={() => setConfirmClear(true)}
-                className="flex-shrink-0 w-9 h-9 rounded-xl flex items-center justify-center border-2 border-stone-300 dark:border-stone-600 hover:border-red-500 text-stone-600 dark:text-stone-400 hover:text-red-500 transition-all duration-150"
+                className="icon-btn flex-shrink-0 !w-11 !h-11 hover:!text-red-600"
                 title="Clear all"
                 aria-label="Clear all choices"
               >
@@ -162,21 +162,21 @@ const ChoicePanel: React.FC<ChoicePanelProps> = ({ choices, onChange }) => {
                 animate={{ opacity: 1, scale: 1 }}
                 exit={{ opacity: 0, scale: 0.92 }}
                 transition={{ type: 'spring', stiffness: 420, damping: 28 }}
-                className="flex-shrink-0 flex items-center gap-1 bg-red-50 dark:bg-red-950/40 border-2 border-red-500 rounded-xl px-2 py-1.5"
+                className="flex-shrink-0 flex items-center gap-1 bg-red-50 dark:bg-red-500/15 rounded-xl px-2 py-1.5"
               >
                 <span className="text-xs font-semibold text-red-600 dark:text-red-400 whitespace-nowrap">
                   Clear {choices.length}?
                 </span>
                 <button
                   onClick={clearAll}
-                  className="px-1.5 py-0.5 rounded-lg bg-red-500 hover:bg-red-600 text-white text-xs font-bold transition-all"
+                  className="px-2 py-1 rounded-lg bg-red-600 hover:bg-red-700 text-white text-xs font-bold transition-colors"
                   aria-label="Confirm clear all"
                 >
                   Yes
                 </button>
                 <button
                   onClick={() => setConfirmClear(false)}
-                  className="px-1.5 py-0.5 rounded-lg bg-stone-200 dark:bg-stone-700 hover:bg-stone-300 dark:hover:bg-stone-600 text-stone-600 dark:text-stone-300 text-xs font-semibold transition-all"
+                  className="px-2 py-1 rounded-lg text-stone-600 dark:text-stone-300 hover:bg-white/60 dark:hover:bg-white/10 text-xs font-semibold transition-colors"
                   aria-label="Cancel"
                 >
                   No
@@ -189,7 +189,7 @@ const ChoicePanel: React.FC<ChoicePanelProps> = ({ choices, onChange }) => {
           <button
             onClick={handleAdd}
             disabled={!inputValue.trim()}
-            className="flex-shrink-0 w-9 h-9 rounded-xl border-2 border-transparent flex items-center justify-center bg-crimson-600 disabled:opacity-30 disabled:cursor-not-allowed text-white transition-all hover:-translate-y-0.5 active:translate-y-0"
+            className="btn-primary flex-shrink-0 !w-11 !px-0"
             aria-label="Add choice"
           >
             <Plus size={18} />
@@ -197,20 +197,20 @@ const ChoicePanel: React.FC<ChoicePanelProps> = ({ choices, onChange }) => {
         </div>
 
         {choices.length > 0 && (
-          <p className="-mt-2 mb-3 text-xs text-stone-600 dark:text-stone-400">
-            Tip: double-click a choice (or hit the pencil) to add a description.
+          <p className="-mt-2 mb-3 text-sm text-stone-500 dark:text-stone-400">
+            Double-click a choice to add a description that shows when it wins.
           </p>
         )}
 
         {/* Sortable list */}
         <div
-          className="flex-1 overflow-y-auto overflow-x-hidden space-y-1 pr-1 min-h-0"
-          style={{ scrollbarWidth: 'thin', scrollbarColor: 'rgba(224,71,44,0.35) transparent' }}
+          className="flex-1 overflow-y-auto overflow-x-hidden space-y-0.5 pr-1 min-h-0"
+          style={{ scrollbarWidth: 'thin' }}
         >
           {choices.length === 0 ? (
             <div className="flex flex-col items-center justify-center h-32 text-center gap-2">
               <Target size={28} className="text-stone-300 dark:text-stone-600" />
-              <p className="text-sm text-stone-600 dark:text-stone-400">Add choices above or pick a preset below</p>
+              <p className="hint">The wheel is empty. Add a choice above, or paste a whole list.</p>
             </div>
           ) : (
             <DndContext

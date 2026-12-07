@@ -81,16 +81,14 @@ const PeopleSetup: React.FC<PeopleSetupProps> = ({ players, onChange }) => {
     <div className="flex flex-col h-full gap-3">
       {/* Quick count picker */}
       <div>
-        <p className="text-[10px] uppercase tracking-widest text-stone-600 dark:text-stone-400 mb-1.5">Quick set</p>
-        <div className="flex flex-wrap gap-1.5">
+        <p className="hint mb-1.5">Fill with sample names</p>
+        <div className="seg w-full">
           {QUICK_COUNTS.map((n) => (
             <button
               key={n}
               onClick={() => setCount(n)}
-              className={`px-2.5 py-1 rounded-lg text-xs font-bold border-2 transition-all
-                ${players.length === n
-                  ? 'bg-crimson-600 border-transparent text-white'
-                  : 'border-stone-300 dark:border-stone-600 text-stone-600 dark:text-stone-300 hover:border-stone-500'}`}
+              aria-checked={players.length === n}
+              className="seg-item !px-0"
             >
               {n}
             </button>
@@ -100,13 +98,13 @@ const PeopleSetup: React.FC<PeopleSetupProps> = ({ players, onChange }) => {
 
       {/* Preset names */}
       <div>
-        <p className="text-[10px] uppercase tracking-widest text-stone-600 dark:text-stone-400 mb-1.5">Presets</p>
+        <p className="hint mb-1.5">Our usual group</p>
         <div className="flex flex-col gap-1.5">
           {QUICK_PRESETS.map((preset, i) => (
             <button
               key={i}
               onClick={() => loadPreset(preset)}
-              className="text-left px-3 py-2 rounded-xl border-2 border-stone-300 dark:border-stone-600 hover:border-stone-500 text-xs text-stone-600 dark:text-stone-300 transition-all truncate"
+              className="text-left px-3.5 py-2.5 rounded-xl bg-[var(--raised)] hover:text-stone-900 dark:hover:text-white text-sm text-stone-600 dark:text-stone-300 transition-colors truncate"
             >
               {preset.join(', ')}
             </button>
@@ -121,14 +119,16 @@ const PeopleSetup: React.FC<PeopleSetupProps> = ({ players, onChange }) => {
           value={input}
           onChange={(e) => setInput(e.target.value)}
           onKeyDown={(e) => e.key === 'Enter' && addPlayer()}
-          placeholder="Add player name…"
+          placeholder="Add a player"
           maxLength={20}
-          className="flex-1 bg-white dark:bg-stone-900 border-2 border-stone-300 dark:border-stone-600 focus:border-crimson-600 rounded-xl px-3 py-2.5 text-sm text-stone-900 dark:text-white placeholder-stone-400 dark:placeholder-stone-500 outline-none transition-all min-w-0"
+          className="field flex-1"
+          aria-label="Player name"
         />
         <button
           onClick={() => addPlayer()}
           disabled={!input.trim()}
-          className="w-9 h-9 rounded-xl border-2 border-transparent flex items-center justify-center bg-crimson-600 disabled:opacity-30 disabled:cursor-not-allowed text-white transition-all hover:-translate-y-0.5 active:translate-y-0"
+          className="btn-primary flex-shrink-0 !w-11 !px-0"
+          aria-label="Add player"
         >
           <Plus size={16} />
         </button>
@@ -136,27 +136,27 @@ const PeopleSetup: React.FC<PeopleSetupProps> = ({ players, onChange }) => {
 
       {/* Player list */}
       <div
-        className="flex-1 overflow-y-auto space-y-1.5 min-h-0"
-        style={{ scrollbarWidth: 'thin', scrollbarColor: 'rgba(124,58,237,0.3) transparent' }}
+        className="flex-1 overflow-y-auto space-y-0.5 min-h-0"
+        style={{ scrollbarWidth: 'thin' }}
       >
         {players.length === 0 ? (
           <div className="flex flex-col items-center justify-center h-24 text-center gap-1.5">
             <Users size={24} className="text-stone-300 dark:text-stone-600" />
-            <p className="text-xs text-stone-600 dark:text-stone-400">No players yet</p>
+            <p className="hint">No one here yet. Add a name above.</p>
           </div>
         ) : (
           <AnimatePresence initial={false}>
-            {players.map((player, idx) => (
+            {players.map((player) => (
               <motion.div
                 key={player.id}
                 initial={{ opacity: 0, x: -10, height: 0 }}
                 animate={{ opacity: 1, x: 0, height: 'auto' }}
                 exit={{ opacity: 0, x: 10, height: 0 }}
                 transition={{ duration: 0.15 }}
-                className="group flex items-center gap-2.5 px-3 py-2 rounded-xl border-2 border-transparent hover:border-stone-300 dark:hover:border-stone-600 bg-stone-50 dark:bg-white/[0.03] transition-all"
+                className="group flex items-center gap-2.5 px-2 py-1.5 rounded-xl hover:bg-[var(--raised)] transition-colors"
               >
                 <span
-                  className="w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold text-white flex-shrink-0 border-2 border-[var(--ink)]"
+                  className="w-8 h-8 rounded-full flex items-center justify-center text-sm font-bold text-white flex-shrink-0"
                   style={{ backgroundColor: player.color }}
                 >
                   {player.name[0]?.toUpperCase()}
@@ -173,11 +173,11 @@ const PeopleSetup: React.FC<PeopleSetupProps> = ({ players, onChange }) => {
                       if (e.key === 'Escape') setEditingId(null);
                     }}
                     maxLength={20}
-                    className="flex-1 bg-white dark:bg-stone-900 border-2 border-crimson-600 rounded-lg px-2 py-0.5 text-sm text-stone-900 dark:text-white outline-none min-w-0"
+                    className="field flex-1 !min-h-[36px] !bg-[var(--paper)] !border-crimson-600"
                   />
                 ) : (
                   <span
-                    className="flex-1 text-sm text-stone-700 dark:text-stone-200 truncate cursor-text hover:text-stone-900 dark:hover:text-white"
+                    className="flex-1 font-medium text-stone-800 dark:text-stone-100 truncate cursor-text"
                     onClick={() => startEdit(player)}
                     title="Click to rename"
                   >
@@ -185,19 +185,19 @@ const PeopleSetup: React.FC<PeopleSetupProps> = ({ players, onChange }) => {
                   </span>
                 )}
 
-                <span className="text-xs text-stone-600 dark:text-stone-400 font-mono">{idx + 1}</span>
-                <button
+                                <button
                   onClick={() => startEdit(player)}
-                  className="w-6 h-6 rounded-lg flex items-center justify-center text-stone-600 dark:text-stone-400 hover:text-crimson-600 dark:hover:text-crimson-400 hover:bg-stone-200 dark:hover:bg-white/10 opacity-0 group-hover:opacity-100 transition-all"
+                  className="icon-btn !w-8 !h-8 lg:opacity-0 lg:group-hover:opacity-100 focus-visible:opacity-100 transition-all"
                   aria-label="Rename player"
                 >
-                  <Pencil size={11} />
+                  <Pencil size={14} />
                 </button>
                 <button
                   onClick={() => removePlayer(player.id)}
-                  className="w-6 h-6 rounded-lg flex items-center justify-center text-stone-600 dark:text-stone-400 hover:text-red-500 dark:hover:text-red-400 hover:bg-red-100 dark:hover:bg-red-500/20 opacity-0 group-hover:opacity-100 transition-all"
+                  aria-label={`Remove ${player.name}`}
+                  className="icon-btn !w-8 !h-8 hover:!text-red-600 lg:opacity-0 lg:group-hover:opacity-100 focus-visible:opacity-100 transition-all"
                 >
-                  <Trash2 size={11} />
+                  <Trash2 size={14} />
                 </button>
               </motion.div>
             ))}

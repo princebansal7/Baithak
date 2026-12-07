@@ -31,7 +31,7 @@ const ResultModal: React.FC<ResultModalProps> = ({ winner, onClose }) => {
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             className="fixed inset-0 z-40 flex items-center justify-center p-4"
-            style={{ background: 'rgba(23,19,16,0.72)' }}
+            style={{ background: 'rgba(17,15,46,0.72)' }}
             onClick={onClose}
           >
             {/* Modal */}
@@ -53,17 +53,12 @@ const ResultModal: React.FC<ResultModalProps> = ({ winner, onClose }) => {
               aria-label={`Winner: ${winner.label}`}
             >
               {/* Marquee stripe */}
-              <div
-                className="h-2.5 w-full"
-                style={{
-                  backgroundImage: `repeating-linear-gradient(45deg, ${winner.color} 0 10px, var(--ink) 10px 20px)`,
-                }}
-              />
+              <div className="dhurrie h-4 w-full" />
 
               {/* Close */}
               <button
                 onClick={onClose}
-                className="absolute top-5 right-4 z-10 w-9 h-9 rounded-full flex items-center justify-center border-2 border-[var(--ink)] text-[var(--ink)] hover:bg-[var(--ink)] hover:text-[var(--paper)] transition-all duration-150"
+                className="icon-btn absolute top-6 right-3 z-10"
                 aria-label="Close result"
               >
                 <X size={16} />
@@ -75,13 +70,10 @@ const ResultModal: React.FC<ResultModalProps> = ({ winner, onClose }) => {
                   initial={{ scale: 0, rotate: -20 }}
                   animate={{ scale: 1, rotate: 0 }}
                   transition={{ delay: 0.2, type: 'spring', stiffness: 500, damping: 20 }}
-                  className="w-20 h-20 rounded-full flex items-center justify-center border-[3px]"
-                  style={{
-                    background: winner.color,
-                    borderColor: 'var(--ink)',
-                  }}
+                  className="w-16 h-16 rounded-full flex items-center justify-center bg-mustard-500"
+                  style={{ boxShadow: '0 3px 0 #a8680a' }}
                 >
-                  <Trophy size={38} className="text-white" strokeWidth={2.5} />
+                  <Trophy size={30} className="text-stone-900" strokeWidth={2.25} />
                 </motion.div>
 
                 <div className="space-y-3 w-full">
@@ -89,7 +81,7 @@ const ResultModal: React.FC<ResultModalProps> = ({ winner, onClose }) => {
                     initial={{ opacity: 0, y: 10 }}
                     animate={{ opacity: 1, y: 0 }}
                     transition={{ delay: 0.3 }}
-                    className="text-xs font-bold uppercase tracking-[0.2em] text-stone-500 dark:text-stone-400"
+                    className="text-stone-500 dark:text-stone-400"
                   >
                     The wheel chose
                   </motion.p>
@@ -98,13 +90,10 @@ const ResultModal: React.FC<ResultModalProps> = ({ winner, onClose }) => {
                     initial={{ opacity: 0, scale: 0.8 }}
                     animate={{ opacity: 1, scale: 1 }}
                     transition={{ delay: 0.4, type: 'spring', stiffness: 300 }}
-                    className="px-6 py-4 rounded-2xl border-[3px]"
-                    style={{
-                      background: winner.color,
-                      borderColor: 'var(--ink)',
-                    }}
+                    className="px-6 py-5 rounded-2xl"
+                    style={{ background: winner.color, boxShadow: '0 3px 0 rgba(26,23,64,0.3)' }}
                   >
-                    <h2 className="font-display text-2xl text-white leading-tight break-words">
+                    <h2 className="font-display text-3xl text-white leading-tight break-words">
                       {winner.label}
                     </h2>
                   </motion.div>
@@ -114,9 +103,9 @@ const ResultModal: React.FC<ResultModalProps> = ({ winner, onClose }) => {
                       initial={{ opacity: 0, y: 8 }}
                       animate={{ opacity: 1, y: 0 }}
                       transition={{ delay: 0.52 }}
-                      className="mt-1 px-4 py-3 rounded-xl border-2 border-stone-300 dark:border-stone-600"
+                      className="mt-1 px-2"
                     >
-                      <p className="text-base text-stone-700 dark:text-stone-200 leading-relaxed font-medium">
+                      <p className="text-lg text-stone-700 dark:text-stone-200 leading-relaxed">
                         {winner.description}
                       </p>
                     </motion.div>
@@ -128,9 +117,9 @@ const ResultModal: React.FC<ResultModalProps> = ({ winner, onClose }) => {
                   animate={{ opacity: 1 }}
                   transition={{ delay: 0.6 }}
                   onClick={onClose}
-                  className="text-xs text-stone-600 dark:text-stone-400 hover:text-stone-600 dark:hover:text-stone-300 transition-colors"
+                  className="btn-primary w-full !min-h-[48px]"
                 >
-                  Press Esc or click outside to close
+                  Done
                 </motion.button>
               </div>
             </motion.div>

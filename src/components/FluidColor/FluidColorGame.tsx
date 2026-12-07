@@ -63,7 +63,7 @@ const TOOLS: { id: Tool; icon: React.ReactNode; label: string }[] = [
 ];
 
 // Clean 3-stop gradient for the "pick custom color" button
-const CUSTOM_BTN_BG = 'linear-gradient(135deg, #e0472c 0%, #f2b705 50%, #1f7a6c 100%)';
+const CUSTOM_BTN_BG = 'linear-gradient(135deg, #c2185b 0%, #f2a516 50%, #0e7c7b 100%)';
 
 // ─── Component ────────────────────────────────────────────────────────────────
 
@@ -72,11 +72,11 @@ interface Props { isDark: boolean }
 type ColorSource = number | 'custom'; // 0-4 = preset index, 'custom' = picker
 
 // CSS background colours matching the fluid sim bgColor uniform
-const DARK_BG  = '#171310';
-const LIGHT_BG = '#f5efe0'; // warm cream/ivory
+const DARK_BG  = '#141238'; // indigo night, matches the app canvas
+const LIGHT_BG = '#f3f1fa'; // limewash
 
 const bgRgb = (dark: boolean): [number, number, number] =>
-  dark ? [0.090, 0.075, 0.063] : [0.961, 0.937, 0.878];
+  dark ? [0.078, 0.071, 0.220] : [0.953, 0.945, 0.980];
 
 const FluidColorGame: React.FC<Props> = ({ isDark }) => {
   const canvasRef  = useRef<HTMLCanvasElement>(null);
@@ -103,6 +103,7 @@ const FluidColorGame: React.FC<Props> = ({ isDark }) => {
 
   const [showPicker, setShowPicker] = useState(false);
   const [tool, setTool]             = useState<Tool>('paint');
+  const [touched, setTouched]       = useState(false);
 
   // Derived active color
   const activeColor: [number, number, number] =
@@ -158,6 +159,7 @@ const FluidColorGame: React.FC<Props> = ({ isDark }) => {
 
   // ── Pointer events ───────────────────────────────────────────────────────────
   const onPointerDown = (e: React.PointerEvent) => {
+    setTouched(true);
     e.currentTarget.setPointerCapture(e.pointerId);
     setShowPicker(false);
     const { x, y } = getNorm(e);
@@ -279,7 +281,7 @@ const FluidColorGame: React.FC<Props> = ({ isDark }) => {
               <button key={id} title={label} onClick={() => setTool(id)} className={circleBtn(active)}
                 style={{
                   width: 28, height: 28,
-                  background: active ? 'rgba(224,71,44,0.9)' : isDark ? 'rgba(255,255,255,0.07)' : 'rgba(0,0,0,0.06)',
+                  background: active ? 'rgba(194,24,91,0.95)' : isDark ? 'rgba(255,255,255,0.07)' : 'rgba(0,0,0,0.06)',
                   borderColor: active ? 'white' : 'transparent',
                   color: active ? 'white' : isDark ? 'rgba(255,255,255,0.45)' : 'rgba(0,0,0,0.40)',
                 }}
@@ -347,7 +349,7 @@ const FluidColorGame: React.FC<Props> = ({ isDark }) => {
                 <button key={id} title={label} onClick={() => setTool(id)} className={circleBtn(active)}
                   style={{
                     width: 30, height: 30,
-                    background: active ? 'rgba(224,71,44,0.9)' : isDark ? 'rgba(255,255,255,0.07)' : 'rgba(0,0,0,0.06)',
+                    background: active ? 'rgba(194,24,91,0.95)' : isDark ? 'rgba(255,255,255,0.07)' : 'rgba(0,0,0,0.06)',
                     borderColor: active ? 'white' : 'transparent',
                     color: active ? 'white' : isDark ? 'rgba(255,255,255,0.45)' : 'rgba(0,0,0,0.40)',
                   }}
@@ -366,6 +368,15 @@ const FluidColorGame: React.FC<Props> = ({ isDark }) => {
           </div>
         </div>
       </div>
+
+      {/* ── First-visit hint ─────────────────────────────────────────────────── */}
+      {!touched && (
+        <div className="absolute inset-0 flex items-center justify-center pointer-events-none z-10">
+          <p className={`px-5 py-2.5 rounded-full font-semibold ${isDark ? 'text-white/80 bg-white/10' : 'text-stone-600 bg-white/80 ring-1 ring-black/5'}`}>
+            Drag anywhere to swirl colour
+          </p>
+        </div>
+      )}
 
       {/* ── Current color indicator (top-left glow dot) ─────────────────────── */}
       <div

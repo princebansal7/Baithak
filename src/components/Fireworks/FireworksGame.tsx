@@ -502,7 +502,7 @@ const FireworksGame: React.FC<FireworksGameProps> = ({ soundEnabled }) => {
       switch (r.shape) {
         case 'kiku': {
           // Chrysanthemum: long comet tails that curve and fall, ending in glitter, with a contrasting core.
-          sphere(r.tx, r.ty, 220, v0 * 1.12, main.at, (hue) => ({
+          sphere(r.tx, r.ty, 260, v0 * 1.12, main.at, (hue) => ({
             h1: toNext(hue), trail: 9, size: 2.1, gravity: 0.055, decay: rand(0.005, 0.0075), crackle: Math.random() < 0.35,
           }));
           sphere(r.tx, r.ty, 60, v0 * 0.45, inner.at, () => ({ trail: 4, size: 2, decay: rand(0.008, 0.011) }));
@@ -591,6 +591,43 @@ const FireworksGame: React.FC<FireworksGameProps> = ({ soundEnabled }) => {
     let last = performance.now();
     let autoTimer = 0;
 
+    // Each burning star is drawn as a pre-rendered glow sprite: a white-hot pin-point centre fading
+    // through its colour into a soft halo. One drawImage per star reads far brighter and crisper than
+    // stacked line strokes, and keeps tails in their own colour instead of smearing to grey.
+    const sprites = new Map<string, HTMLCanvasElement>();
+    const sprite = (hue: number, sat: number) => {
+      const hb = Math.round(hue / 6) * 6;
+      const silver = sat < 50;
+      const key = `${hb}|${silver ? 1 : 0}`;
+      let c = sprites.get(key);
+      if (!c) {
+        const S = 64;
+        c = document.createElement('canvas');
+        c.width = c.height = S;
+        const g = c.getContext('2d')!;
+        const gr = g.createRadialGradient(S / 2, S / 2, 0, S / 2, S / 2, S / 2);
+        const hs = silver ? 20 : 100;
+        gr.addColorStop(0, 'rgba(255,255,255,1)');
+        gr.addColorStop(0.09, 'rgba(255,255,255,0.95)');
+        gr.addColorStop(0.2, `hsla(${hb},${hs}%,66%,0.8)`);
+        gr.addColorStop(0.4, `hsla(${hb},${hs}%,58%,0.14)`);
+        gr.addColorStop(1, `hsla(${hb},${hs}%,50%,0)`);
+        g.fillStyle = gr;
+        g.fillRect(0, 0, S, S);
+        sprites.set(key, c);
+      }
+      return c;
+    };
+    const blit = (img: HTMLCanvasElement, x: number, y: number, d: number, alpha: number) => {
+      ctx.globalAlpha = alpha;
+      ctx.drawImage(img, x - d / 2, y - d / 2, d, d);
+      if (y < wl) {
+        ctx.globalAlpha = alpha * 0.22;
+        ctx.drawImage(img, x - d / 2, 2 * wl - y - d / 2, d, d);
+      }
+      ctx.globalAlpha = 1;
+    };
+
     // Draw a streak plus its reflection in the river below the waterline.
     const streak = (x1: number, y1: number, x2: number, y2: number, style: string, mirrorStyle: string, width: number) => {
       ctx.strokeStyle = style;
@@ -643,7 +680,7 @@ const FireworksGame: React.FC<FireworksGameProps> = ({ soundEnabled }) => {
         return;
       }
       ctx.globalCompositeOperation = 'destination-out';
-      ctx.fillStyle = `rgba(0,0,0,${0.12 * Math.min(dt, 2)})`;
+      ctx.fillStyle = `rgba(0,0,0,${0.17 * Math.min(dt, 2)})`;
       ctx.fillRect(0, 0, w, h);
       ctx.globalCompositeOperation = 'lighter';
       ctx.lineCap = 'round';
@@ -654,7 +691,8 @@ const FireworksGame: React.FC<FireworksGameProps> = ({ soundEnabled }) => {
         const px = r.x, py = r.y;
         r.x += r.vx * dt;
         r.y += r.vy * dt;
-        streak(px, py, r.x, r.y, 'rgba(255,236,200,0.95)', 'rgba(255,236,200,0.25)', 2.6);
+        streak(px, py, r.x, r.y, 'rgba(255,214,150,0.8)', 'rgba(255,214,150,0.2)', 2);
+        blit(sprite(38, 100), r.x, r.y, 16, 1);
         spawn(r.x, r.y, rand(-0.5, 0.5), rand(0.4, 1.2), 38, {
           life: 0.6, decay: 0.045, size: 1.3, gravity: 0.02, friction: 0.95, trail: 1.5,
         });
@@ -667,14 +705,16 @@ const FireworksGame: React.FC<FireworksGameProps> = ({ soundEnabled }) => {
       // Burst flashes light up the whole sky
       for (let i = flashes.length - 1; i >= 0; i--) {
         const f = flashes[i];
-        const rad = f.rad * (1.25 - f.life * 0.35);
+        const rad = f.rad * (0.95 - f.life * 0.25);
         const g = ctx.createRadialGradient(f.x, f.y, 0, f.x, f.y, rad);
-        g.addColorStop(0, `hsla(${f.hue},100%,85%,${0.45 * f.life})`);
-        g.addColorStop(0.4, `hsla(${f.hue},100%,60%,${0.14 * f.life})`);
+        g.addColorStop(0, `hsla(${f.hue},100%,88%,${0.3 * f.life})`);
+        g.addColorStop(0.25, `hsla(${f.hue},100%,62%,${0.08 * f.life})`);
         g.addColorStop(1, `hsla(${f.hue},100%,50%,0)`);
         ctx.fillStyle = g;
         ctx.fillRect(f.x - rad, f.y - rad, rad * 2, rad * 2);
-        f.life -= 0.045 * dt;
+        // The bang itself: a hard white point that's gone in a few frames.
+        if (f.life > 0.55) blit(sprite(f.hue, 20), f.x, f.y, f.rad * 0.35 * f.life, (f.life - 0.55) * 2.2);
+        f.life -= 0.055 * dt;
         if (f.life <= 0) flashes.splice(i, 1);
       }
 
@@ -693,7 +733,7 @@ const FireworksGame: React.FC<FireworksGameProps> = ({ soundEnabled }) => {
           if (p.life <= 0 && p.crackle) {
             for (let k = 0; k < 3; k++) {
               spawn(p.x, p.y, rand(-1.6, 1.6), rand(-1.6, 1.6), 50, {
-                sat: 15, life: 0.5, decay: 0.05, size: 1.6, trail: 1, sparkle: true, gravity: 0.03,
+                sat: 15, life: 0.6, decay: 0.05, size: 1.8, trail: 0.6, sparkle: true, gravity: 0.03,
               });
             }
           }
@@ -706,29 +746,16 @@ const FireworksGame: React.FC<FireworksGameProps> = ({ soundEnabled }) => {
         if (p.twinkle) alpha *= 0.62 + 0.38 * Math.random();
         const age = 1 - p.life;
         const hue = p.h0 + (p.h1 - p.h0) * age;
-        const light = 56 + 36 * Math.max(0, (p.life - 0.85) / 0.15); // white-hot at birth
+        const light = 60 + 25 * Math.max(0, (p.life - 0.85) / 0.15); // hotter at birth
         const tx = p.x - p.vx * p.trail * dt;
         const ty = p.y - p.vy * p.trail * dt;
-        const col = `hsla(${hue},${p.sat}%,${light}%,${alpha})`;
-        const refl = `hsla(${hue},${p.sat}%,${light}%,${alpha * 0.22})`;
-        if (glow && !p.noGlow && p.size > 1.8) {
-          ctx.strokeStyle = `hsla(${hue},100%,55%,${alpha * 0.1})`;
-          ctx.lineWidth = p.size * 2.3;
-          ctx.beginPath();
-          ctx.moveTo(tx, ty);
-          ctx.lineTo(p.x, p.y);
-          ctx.stroke();
-        }
-        streak(tx, ty, p.x, p.y, col, refl, p.size);
-        // Bright, thin core on top: gives every star a hard, sharp centre instead of a soft blob.
-        if (p.size > 1.6) {
-          ctx.strokeStyle = `hsla(${hue},${p.sat * 0.35}%,90%,${alpha})`;
-          ctx.lineWidth = p.size * 0.42;
-          ctx.beginPath();
-          ctx.moveTo(tx + (p.x - tx) * 0.5, ty + (p.y - ty) * 0.5);
-          ctx.lineTo(p.x, p.y);
-          ctx.stroke();
-        }
+        // Tail: the star's own colour, thinner than the head, so it reads as a comet trail.
+        const col = `hsla(${hue},${p.sat}%,${light}%,${alpha * 0.85})`;
+        const refl = `hsla(${hue},${p.sat}%,${light}%,${alpha * 0.18})`;
+        streak(tx, ty, p.x, p.y, col, refl, p.size * 0.75);
+        // Head: white-hot point with a coloured bloom (smaller and tighter for letter stars).
+        const d = Math.min(p.size, 2.6) * (p.noGlow || !glow ? 3.2 : 4.8);
+        blit(sprite(hue, p.sat), p.x, p.y, d, alpha);
       }
 
       raf = requestAnimationFrame(frame);
@@ -870,7 +897,7 @@ const FireworksGame: React.FC<FireworksGameProps> = ({ soundEnabled }) => {
         <button
           type="submit"
           disabled={!name.trim()}
-          className="flex items-center gap-1.5 min-h-[36px] px-4 rounded-full text-xs font-bold whitespace-nowrap bg-amber-400 text-stone-900 disabled:opacity-40 transition-opacity"
+          className="flex items-center gap-1.5 min-h-[36px] px-4 rounded-full text-xs font-bold whitespace-nowrap bg-mustard-500 text-stone-900 disabled:opacity-40 transition-opacity"
         >
           <Send size={13} /> Launch
         </button>
@@ -899,7 +926,7 @@ const FireworksGame: React.FC<FireworksGameProps> = ({ soundEnabled }) => {
           onClick={() => setAuto((a) => !a)}
           aria-pressed={auto}
           className={`flex items-center gap-1.5 min-h-[36px] px-3 rounded-full text-xs font-bold whitespace-nowrap transition-colors
-            ${auto ? 'bg-amber-400 text-stone-900' : 'text-white/75 hover:bg-white/10'}`}
+            ${auto ? 'bg-mustard-500 text-stone-900' : 'text-white/75 hover:bg-white/10'}`}
         >
           {auto ? <Pause size={13} /> : <Play size={13} />}
           Auto

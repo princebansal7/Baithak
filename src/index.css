@@ -1,16 +1,16 @@
-@import url('https://fonts.googleapis.com/css2?family=Archivo+Black&family=Space+Grotesk:wght@400;500;600;700&display=swap');
-
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
 /* ============================================================
-   Base / Reset
+   Baithak — a living-room game night.
+   Neel (indigo) rugs, rani-pink actions, marigold highlights.
+   Fonts load from index.html (Yatra One display, Mukta body).
    ============================================================ */
 * { box-sizing: border-box; }
 
 html {
-  font-family: 'Space Grotesk', system-ui, -apple-system, sans-serif;
+  font-family: 'Mukta', system-ui, -apple-system, sans-serif;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
@@ -19,42 +19,38 @@ body {
   margin: 0;
   padding: 0;
   overflow-x: hidden;
-  background: #0e111c;
+  background: #141238;
 }
 
 /* ============================================================
    Theme variables
-   Light mode: cool off-white canvas, white cards, soft slate borders
-   Dark mode:  deep navy canvas, slightly lifted cards, soft borders
+   Light: limewash walls, white mats, indigo ink
+   Dark:  indigo night, lifted indigo mats, limewash ink
    ============================================================ */
 :root {
-  --ink:          #1e2433;
+  --ink:          #1a1740;
   --paper:        #ffffff;
-  --border-color: #e3e7f0;
-  --shadow-color: rgba(30, 36, 51, 0.12);
-  --canvas:       #f3f5fa;
-  --glow:         rgba(99, 102, 241, 0.09);
+  --border-color: #dfdcee;
+  --shadow-color: rgba(26, 23, 64, 0.14);
+  --canvas:       #f3f1fa;
+  --raised:       #f7f6fc;
 }
 
 .dark {
-  --ink:          #e8ebf5;
-  --paper:        #171b2c;
-  --border-color: #2a3050;
-  --shadow-color: rgba(0, 0, 0, 0.45);
-  --canvas:       #0e111c;
-  --glow:         rgba(129, 140, 248, 0.12);
+  --ink:          #eeecf7;
+  --paper:        #1f1c4d;
+  --border-color: #34306a;
+  --shadow-color: rgba(5, 4, 20, 0.55);
+  --canvas:       #141238;
+  --raised:       #28245c;
 }
 
-/* ============================================================
-   App background — flat canvas with a soft accent glow at the top
-   ============================================================ */
 .app-bg {
   min-height: 100vh;
   position: relative;
   overflow-x: hidden;
   background-color: var(--canvas);
-  background-image: radial-gradient(ellipse 80% 40% at 50% 0%, var(--glow), transparent 70%);
-  background-attachment: fixed;
+  color: var(--ink);
 }
 
 /* ============================================================
@@ -62,72 +58,123 @@ body {
    ============================================================ */
 ::-webkit-scrollbar             { width: 5px; height: 5px; }
 ::-webkit-scrollbar-track       { background: transparent; }
-::-webkit-scrollbar-thumb       { background: rgba(99,102,241,0.4); border-radius: 999px; }
-::-webkit-scrollbar-thumb:hover { background: rgba(99,102,241,0.65); }
+::-webkit-scrollbar-thumb       { background: rgba(114, 109, 150, 0.45); border-radius: 999px; }
+::-webkit-scrollbar-thumb:hover { background: rgba(194, 24, 91, 0.6); }
 
 /* ============================================================
-   Card — white / lifted surface, hairline border, soft shadow
-   (kept the .glass-card name so components don't need renaming)
+   Surfaces
+   .glass-card  — a mat laid on the floor: flat, with a thin
+                  edge underneath instead of a floating shadow
+   (class names kept from the old theme so components don't
+   need renaming)
    ============================================================ */
 .glass-card {
   background: var(--paper);
   border: 1px solid var(--border-color);
-  border-radius: 1rem;
-  box-shadow: 0 1px 2px var(--shadow-color), 0 8px 24px -12px var(--shadow-color);
+  border-radius: 1.25rem;
+  box-shadow: 0 3px 0 var(--border-color);
 }
 
-/* Minimal variant: no offset shadow, used by the Pictionary cards */
-.glass-card.card-flat,
-.dark .glass-card.card-flat {
-  box-shadow: none;
-}
-
-/* ============================================================
-   Liquid glass — translucent, blurred, saturated surfaces with a
-   specular top highlight and a soft inner rim (Apple-style)
-   ============================================================ */
-:root {
-  --lg-bg:        rgba(255, 255, 255, 0.78);
-  --lg-bg-hover:  rgba(255, 255, 255, 0.8);
-  --lg-rim:       rgba(255, 255, 255, 0.7);
-  --lg-edge:      rgba(30, 36, 51, 0.08);
-  --lg-shadow:    rgba(30, 36, 51, 0.14);
-}
-.dark {
-  --lg-bg:        rgba(255, 255, 255, 0.12);
-  --lg-bg-hover:  rgba(255, 255, 255, 0.2);
-  --lg-rim:       rgba(255, 255, 255, 0.3);
-  --lg-edge:      rgba(255, 255, 255, 0.08);
-  --lg-shadow:    rgba(0, 0, 0, 0.5);
-}
-
-.glass-bar {
-  background: var(--lg-bg);
-  -webkit-backdrop-filter: blur(22px) saturate(180%);
-  backdrop-filter: blur(22px) saturate(180%);
-  border-bottom: 1px solid var(--lg-edge);
-  box-shadow: inset 0 1px 0 var(--lg-rim), 0 10px 30px -14px var(--lg-shadow);
-}
+.glass-card.card-flat { box-shadow: none; }
 
 .glass-pill,
 .glass-btn {
-  background: var(--lg-bg);
-  -webkit-backdrop-filter: blur(16px) saturate(180%);
-  backdrop-filter: blur(16px) saturate(180%);
-  border: 1px solid var(--lg-edge);
-  box-shadow: inset 0 1px 0 var(--lg-rim), inset 0 -1px 0 var(--lg-edge), 0 4px 14px -6px var(--lg-shadow);
+  background: var(--paper);
+  border: 1px solid var(--border-color);
+  box-shadow: 0 2px 0 var(--border-color);
 }
-.glass-btn:hover { background: var(--lg-bg-hover); }
+.glass-btn:hover { background: var(--raised); }
 
 .glass-accent {
-  background: linear-gradient(145deg, rgba(129, 140, 248, 0.95), rgba(99, 102, 241, 0.85) 55%, rgba(139, 92, 246, 0.9));
-  -webkit-backdrop-filter: blur(12px) saturate(180%);
-  backdrop-filter: blur(12px) saturate(180%);
-  border: 1px solid rgba(255, 255, 255, 0.35);
-  box-shadow:
-    inset 0 1.5px 0 rgba(255, 255, 255, 0.55),
-    inset 0 -2px 4px rgba(49, 46, 129, 0.25),
-    0 6px 16px -4px rgba(99, 102, 241, 0.55);
+  background: #c2185b;
+  border: 1px solid #a3124b;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28), 0 2px 0 #7f0e3b;
+}
+
+/* ============================================================
+   Dhurrie border — the one decorative motif. A woven band of
+   marigold diamonds with rani hearts on neel, used as the edge
+   of the landing rug and as the trim on result cards.
+   ============================================================ */
+.dhurrie {
+  background-color: #23307a;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='14'%3E%3Cpath d='M8 1.5 13.5 7 8 12.5 2.5 7Z' fill='%23F2A516'/%3E%3Cpath d='M8 4.6 10.4 7 8 9.4 5.6 7Z' fill='%23D81B60'/%3E%3Ccircle cx='0' cy='7' r='1.2' fill='%23F3F1FA'/%3E%3Ccircle cx='16' cy='7' r='1.2' fill='%23F3F1FA'/%3E%3C/svg%3E");
+  background-repeat: repeat-x;
+  background-position: center;
+  background-size: auto 100%;
+}
+
+/* ============================================================
+   Controls
+   ============================================================ */
+@layer components {
+  .btn {
+    @apply inline-flex items-center justify-center gap-1.5 rounded-xl font-semibold select-none
+      transition-[background-color,border-color,color,transform] duration-150 active:translate-y-px
+      disabled:opacity-40 disabled:pointer-events-none;
+    min-height: 44px;
+    padding: 0 1.1rem;
+    font-size: 0.95rem;
+  }
+  .btn-primary {
+    @apply btn text-white;
+    background: #c2185b;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25), 0 3px 0 #7f0e3b;
+  }
+  .btn-primary:hover { background: #a3124b; }
+  .btn-primary:active { box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25), 0 1px 0 #7f0e3b; }
+
+  .btn-secondary {
+    @apply btn border text-stone-800 dark:text-stone-100;
+    background: var(--paper);
+    border-color: var(--border-color);
+    box-shadow: 0 2px 0 var(--border-color);
+  }
+  .btn-secondary:hover { background: var(--raised); }
+
+  .btn-ghost {
+    @apply btn text-stone-600 dark:text-stone-300 hover:bg-stone-100 dark:hover:bg-white/5;
+  }
+
+  .icon-btn {
+    @apply inline-flex items-center justify-center rounded-lg text-stone-500 dark:text-stone-400
+      hover:text-stone-900 dark:hover:text-white hover:bg-stone-100 dark:hover:bg-white/10 transition-colors;
+    width: 2.25rem;
+    height: 2.25rem;
+  }
+
+  .field {
+    @apply w-full rounded-xl px-3.5 text-[0.95rem] text-stone-900 dark:text-stone-50
+      placeholder:text-stone-400 dark:placeholder:text-stone-500 outline-none transition-colors min-w-0;
+    min-height: 44px;
+    background: var(--raised);
+    border: 1.5px solid transparent;
+  }
+  .field:focus { border-color: #c2185b; background: var(--paper); }
+
+  /* Segmented choice (difficulty, import mode, wheel side-panel tabs) */
+  .seg {
+    @apply inline-flex gap-1 p-1 rounded-xl;
+    background: var(--raised);
+  }
+  .seg-item {
+    @apply flex-1 px-3.5 rounded-lg text-sm font-semibold text-stone-600 dark:text-stone-300
+      hover:text-stone-900 dark:hover:text-white transition-colors whitespace-nowrap;
+    min-height: 38px;
+  }
+  .seg-item[aria-checked='true'],
+  .seg-item[aria-selected='true'] {
+    @apply text-stone-900 dark:text-white;
+    background: var(--paper);
+    box-shadow: 0 1px 0 var(--border-color), 0 0 0 1px var(--border-color);
+  }
+
+  .panel-title {
+    @apply font-display text-lg leading-none text-stone-900 dark:text-stone-50;
+  }
+  .hint {
+    @apply text-sm text-stone-500 dark:text-stone-400;
+  }
 }
 
 /* ============================================================
@@ -141,30 +188,34 @@ body {
 
 .animate-spin-pop { animation: spinPop 0.5s cubic-bezier(0.34,1.56,0.64,1) forwards; }
 
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
 /* ============================================================
    Touch / canvas
    ============================================================ */
 canvas { touch-action: none; }
 
 /* ============================================================
-   Layout helpers
+   Focus ring — marigold reads on both indigo and white
    ============================================================ */
-.content-grid {
-  display: grid;
-  grid-template-columns: 320px 1fr;
-  gap: 1.25rem;
-  align-items: start;
-}
-
-@media (max-width: 900px) {
-  .content-grid { grid-template-columns: 1fr; }
+:focus-visible {
+  outline: 2.5px solid #f2a516;
+  outline-offset: 2px;
+  border-radius: 6px;
 }
 
 /* ============================================================
-   Focus ring
+   Header bar — limewash (or night) with a little see-through
    ============================================================ */
-:focus-visible {
-  outline: 2px solid #4f46e5;
-  outline-offset: 2px;
-  border-radius: 4px;
+.app-header {
+  background: color-mix(in srgb, var(--canvas) 92%, transparent);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+  border-bottom: 1px solid var(--border-color);
 }

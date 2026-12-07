@@ -31,7 +31,7 @@ const BulkImportModal: React.FC<BulkImportModalProps> = ({ onImport, onClose }) 
         animate={{ opacity: 1 }}
         exit={{ opacity: 0 }}
         className="fixed inset-0 z-[9999] flex items-center justify-center p-4"
-        style={{ background: 'rgba(23,19,16,0.72)' }}
+        style={{ background: 'rgba(17,15,46,0.72)' }}
         onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}
       >
         <motion.div
@@ -53,17 +53,17 @@ const BulkImportModal: React.FC<BulkImportModalProps> = ({ onImport, onClose }) 
         >
           <div className="flex items-center justify-between mb-5">
             <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-mustard-400 border-2 border-[var(--ink)] flex items-center justify-center">
+              <div className="w-10 h-10 rounded-xl bg-mustard-500 flex items-center justify-center">
                 <Import size={20} className="text-stone-900" />
               </div>
               <div>
-                <h3 className="font-display text-base text-stone-900 dark:text-white">Bulk Import</h3>
-                <p className="text-xs text-stone-500 dark:text-stone-400">One choice per line</p>
+                <h3 className="font-display text-xl leading-none text-stone-900 dark:text-white">Paste a list</h3>
+                <p className="text-sm text-stone-500 dark:text-stone-400 mt-1">One choice per line</p>
               </div>
             </div>
             <button
               onClick={onClose}
-              className="w-8 h-8 rounded-full flex items-center justify-center border-2 border-[var(--ink)] text-[var(--ink)] hover:bg-[var(--ink)] hover:text-[var(--paper)] transition-all"
+              className="icon-btn"
               aria-label="Close"
             >
               <X size={14} />
@@ -73,38 +73,35 @@ const BulkImportModal: React.FC<BulkImportModalProps> = ({ onImport, onClose }) 
           <textarea
             value={text}
             onChange={(e) => setText(e.target.value)}
-            placeholder={"Apple\nBanana\nOrange\nMango\n\nOne entry per line…"}
-            className="w-full h-40 bg-white dark:bg-stone-900 border-2 border-stone-300 dark:border-stone-600 focus:border-crimson-600 rounded-2xl p-4 text-sm text-stone-900 dark:text-white placeholder-stone-400 dark:placeholder-stone-500 resize-none outline-none transition-all font-mono"
+            placeholder={"Pizza\nBiryani\nDosa\nMomos"}
+            className="field h-40 !py-3 resize-none"
             aria-label="Paste choices, one per line"
           />
 
           <div className="flex items-center gap-2 mt-3 min-h-[20px]">
             {parsed.length > 0 ? (
-              <span className="text-xs text-green-600 dark:text-green-400 flex items-center gap-1">
-                ✓ {parsed.length} choice{parsed.length !== 1 ? 's' : ''} detected
+              <span className="text-sm text-emerald-700 dark:text-emerald-400 flex items-center gap-1">
+                {parsed.length} choice{parsed.length !== 1 ? 's' : ''} found
               </span>
             ) : text.length > 0 ? (
-              <span className="text-xs text-crimson-600 dark:text-crimson-400 flex items-center gap-1">
-                <AlertCircle size={12} /> No valid lines found
+              <span className="text-sm text-crimson-600 dark:text-crimson-400 flex items-center gap-1">
+                <AlertCircle size={13} /> Only blank lines so far. Put one choice on each line.
               </span>
             ) : null}
           </div>
 
           {/* Mode selector — small segmented control, visually distinct from action buttons */}
           <div className="mt-4">
-            <p className="text-[10px] uppercase tracking-widest text-stone-600 dark:text-stone-400 mb-2">Import mode</p>
-            <div className="flex gap-1.5 p-1 rounded-xl border-2 border-stone-300 dark:border-stone-600">
+            <div className="seg w-full" role="radiogroup" aria-label="Add or replace">
               {(['append', 'replace'] as const).map((m) => (
                 <button
                   key={m}
+                  role="radio"
+                  aria-checked={mode === m}
                   onClick={() => setMode(m)}
-                  className={`flex-1 py-1.5 rounded-lg text-xs font-bold transition-all ${
-                    mode === m
-                      ? 'bg-crimson-600 text-white'
-                      : 'text-stone-500 dark:text-stone-400 hover:text-stone-800 dark:hover:text-stone-200'
-                  }`}
+                  className="seg-item"
                 >
-                  {m === 'append' ? '＋ Append' : '↺ Replace All'}
+                  {m === 'append' ? 'Add to the wheel' : 'Replace the wheel'}
                 </button>
               ))}
             </div>
@@ -114,18 +111,17 @@ const BulkImportModal: React.FC<BulkImportModalProps> = ({ onImport, onClose }) 
           <div className="flex gap-3 mt-4">
             <button
               onClick={onClose}
-              className="flex-1 flex items-center justify-center gap-2 py-3 rounded-xl text-stone-600 dark:text-stone-300 hover:text-stone-900 dark:hover:text-white font-bold text-sm transition-all border-2 border-stone-300 dark:border-stone-600 hover:border-stone-500"
+              className="btn-secondary flex-1"
             >
-              <X size={15} />
               Cancel
             </button>
             <button
               onClick={handleImport}
               disabled={parsed.length === 0}
-              className="flex-1 flex items-center justify-center gap-2 py-3 rounded-xl font-bold text-sm text-white bg-crimson-600 border-2 border-transparent hover:-translate-y-0.5 active:translate-y-0 transition-all disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:translate-y-0"
+              className="btn-primary flex-1"
             >
               <Check size={15} />
-              Import {parsed.length > 0 ? `(${parsed.length})` : ''}
+              {parsed.length > 0 ? `Add ${parsed.length} choice${parsed.length !== 1 ? 's' : ''}` : 'Add choices'}
             </button>
           </div>
         </motion.div>

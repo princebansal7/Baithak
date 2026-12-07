@@ -52,7 +52,7 @@ const SpinWheel: React.FC<SpinWheelProps> = ({ choices, onSpinComplete, soundEna
       const n = choices.length;
       const cx = size / 2;
       const cy = size / 2;
-      const outerR = cx - 8;
+      const outerR = cx - 10;
       const innerR = Math.max(28, outerR * 0.13);
 
       ctx.clearRect(0, 0, size, size);
@@ -62,9 +62,9 @@ const SpinWheel: React.FC<SpinWheelProps> = ({ choices, onSpinComplete, soundEna
         ctx.save();
         ctx.beginPath();
         ctx.arc(cx, cy, outerR, 0, Math.PI * 2);
-        ctx.fillStyle = isDark ? 'rgba(242,183,5,0.06)' : 'rgba(224,71,44,0.05)';
+        ctx.fillStyle = isDark ? 'rgba(242,165,22,0.06)' : 'rgba(35,48,122,0.04)';
         ctx.fill();
-        ctx.strokeStyle = isDark ? 'rgba(245,239,224,0.4)' : 'rgba(26,23,18,0.35)';
+        ctx.strokeStyle = isDark ? 'rgba(238,236,247,0.35)' : 'rgba(26,23,64,0.3)';
         ctx.lineWidth = 3;
         ctx.setLineDash([12, 8]);
         ctx.stroke();
@@ -73,8 +73,8 @@ const SpinWheel: React.FC<SpinWheelProps> = ({ choices, onSpinComplete, soundEna
         ctx.save();
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.fillStyle = isDark ? 'rgba(245,239,224,0.45)' : 'rgba(26,23,18,0.4)';
-        ctx.font = 'bold 15px "Space Grotesk", system-ui';
+        ctx.fillStyle = isDark ? 'rgba(238,236,247,0.55)' : 'rgba(26,23,64,0.5)';
+        ctx.font = '600 17px Mukta, system-ui';
         ctx.fillText('Add choices to', cx, cy - 12);
         ctx.fillText('spin the wheel', cx, cy + 12);
         ctx.restore();
@@ -98,8 +98,8 @@ const SpinWheel: React.FC<SpinWheelProps> = ({ choices, onSpinComplete, soundEna
         ctx.fillStyle = color;
         ctx.fill();
 
-        ctx.strokeStyle = isDark ? '#f5efe0' : '#1a1712';
-        ctx.lineWidth = 2.5;
+        ctx.strokeStyle = isDark ? '#1f1c4d' : '#ffffff';
+        ctx.lineWidth = 2;
         ctx.stroke();
         ctx.restore();
 
@@ -118,7 +118,7 @@ const SpinWheel: React.FC<SpinWheelProps> = ({ choices, onSpinComplete, soundEna
         const arcWidthAtText = segAngle * textR;
         const fs = Math.max(11, Math.min(17, arcWidthAtText * 0.4));
 
-        ctx.font = `700 ${fs}px "Space Grotesk", system-ui, sans-serif`;
+        ctx.font = `700 ${fs}px Mukta, system-ui, sans-serif`;
         ctx.textAlign = 'left';
         ctx.textBaseline = 'middle';
 
@@ -138,7 +138,7 @@ const SpinWheel: React.FC<SpinWheelProps> = ({ choices, onSpinComplete, soundEna
         // First glyph anchored at the rim (x = -textR), reading toward centre.
         ctx.lineJoin = 'round';
         ctx.lineWidth = 4.5;
-        ctx.strokeStyle = 'rgba(0,0,0,0.9)';
+        ctx.strokeStyle = 'rgba(26,23,64,0.85)';
         ctx.strokeText(label, -textR, 0);
         ctx.fillStyle = '#ffffff';
         ctx.fillText(label, -textR, 0);
@@ -153,12 +153,12 @@ const SpinWheel: React.FC<SpinWheelProps> = ({ choices, onSpinComplete, soundEna
         ctx.restore();
       }
 
-      // Outer ring border — bold ink ring
+      // Outer ring — a neel band the bulbs sit on
       ctx.save();
       ctx.beginPath();
-      ctx.arc(cx, cy, outerR, 0, Math.PI * 2);
-      ctx.strokeStyle = isDark ? '#f5efe0' : '#1a1712';
-      ctx.lineWidth = 4;
+      ctx.arc(cx, cy, outerR + 3, 0, Math.PI * 2);
+      ctx.strokeStyle = isDark ? '#3a479e' : '#23307a';
+      ctx.lineWidth = 8;
       ctx.stroke();
       ctx.restore();
 
@@ -167,28 +167,25 @@ const SpinWheel: React.FC<SpinWheelProps> = ({ choices, onSpinComplete, soundEna
         const dotCount = Math.min(n * 2, 40);
         for (let d = 0; d < dotCount; d++) {
           const dotA = (d / dotCount) * Math.PI * 2 + rotation;
-          const dotX = cx + Math.cos(dotA) * (outerR + 6);
-          const dotY = cy + Math.sin(dotA) * (outerR + 6);
+          const dotX = cx + Math.cos(dotA) * (outerR + 3);
+          const dotY = cy + Math.sin(dotA) * (outerR + 3);
           ctx.save();
           ctx.beginPath();
-          ctx.arc(dotX, dotY, 2.5, 0, Math.PI * 2);
-          ctx.fillStyle = '#f2b705';
+          ctx.arc(dotX, dotY, 2.2, 0, Math.PI * 2);
+          ctx.fillStyle = d % 2 ? '#f2a516' : '#f3f1fa';
           ctx.fill();
-          ctx.strokeStyle = isDark ? '#f5efe0' : '#1a1712';
-          ctx.lineWidth = 1;
-          ctx.stroke();
           ctx.restore();
         }
       }
 
-      // Center hub — flat mustard disc with bold ink border
+      // Center hub — marigold disc ringed in neel
       ctx.save();
       ctx.beginPath();
       ctx.arc(cx, cy, innerR, 0, Math.PI * 2);
-      ctx.fillStyle = '#f2b705';
+      ctx.fillStyle = '#f2a516';
       ctx.fill();
-      ctx.strokeStyle = isDark ? '#f5efe0' : '#1a1712';
-      ctx.lineWidth = 3;
+      ctx.strokeStyle = isDark ? '#3a479e' : '#23307a';
+      ctx.lineWidth = 4;
       ctx.stroke();
       ctx.restore();
 
@@ -197,8 +194,8 @@ const SpinWheel: React.FC<SpinWheelProps> = ({ choices, onSpinComplete, soundEna
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       const hubFs = Math.max(7, Math.min(12, innerR * 0.45));
-      ctx.font = `700 ${hubFs}px "Space Grotesk", system-ui`;
-      ctx.fillStyle = '#1a1712';
+      ctx.font = `800 ${hubFs}px Mukta, system-ui`;
+      ctx.fillStyle = '#1a1740';
       ctx.fillText('SPIN', cx, cy);
       ctx.restore();
     },
@@ -208,6 +205,12 @@ const SpinWheel: React.FC<SpinWheelProps> = ({ choices, onSpinComplete, soundEna
   useEffect(() => {
     drawWheel(rotationRef.current);
   }, [drawWheel]);
+
+  // Leaving the game mid-spin cancels the spin, so no result pops up on the next page.
+  useEffect(() => () => {
+    cancelAnimationFrame(animFrameRef.current);
+    isSpinningRef.current = false;
+  }, []);
 
   const spin = useCallback(() => {
     if (isSpinningRef.current || choices.length === 0) return;
@@ -263,7 +266,7 @@ const SpinWheel: React.FC<SpinWheelProps> = ({ choices, onSpinComplete, soundEna
   const centerR = useCallback(() => {
     const r = canvasRef.current?.getBoundingClientRect();
     if (!r) return 28;
-    const outerR = r.width / 2 - 8;
+    const outerR = r.width / 2 - 10;
     return Math.max(28, outerR * 0.13);
   }, []);
 
@@ -307,7 +310,7 @@ const SpinWheel: React.FC<SpinWheelProps> = ({ choices, onSpinComplete, soundEna
           style={{ top: 0, left: '50%', transform: 'translateX(-50%) translateY(-2px)' }}
         >
           <svg width="28" height="36" viewBox="0 0 28 36" fill="none">
-            <path d="M14 36L0 0H28L14 36Z" fill="#e0472c" stroke={isDark ? '#f5efe0' : '#1a1712'} strokeWidth="2" strokeLinejoin="round" />
+            <path d="M14 36L0 0H28L14 36Z" fill="#c2185b" stroke={isDark ? '#1f1c4d' : '#ffffff'} strokeWidth="2.5" strokeLinejoin="round" />
           </svg>
         </div>
 
@@ -326,34 +329,23 @@ const SpinWheel: React.FC<SpinWheelProps> = ({ choices, onSpinComplete, soundEna
         />
       </div>
 
-      {/* Spin / Stop buttons — compact so the wheel stays the focal point */}
-      <div className="flex gap-2 justify-center">
+      {/* Spin / Stop */}
+      <div className="flex gap-2.5 justify-center">
         <button
           onClick={stopSpin}
           disabled={!isSpinning}
-          className={`flex items-center gap-1.5 px-4 py-2 rounded-xl font-bold text-sm transition-all duration-150 select-none border-2
-            ${isSpinning
-              ? 'bg-red-600 border-[var(--ink)] text-white hover:-translate-y-0.5 active:translate-y-0'
-              : 'bg-transparent border-stone-300 dark:border-stone-600 text-stone-600 dark:text-stone-400 cursor-not-allowed'
-            }`}
+          className="btn-secondary !min-h-[50px]"
           aria-label="Stop the wheel"
         >
-          <Square size={12} fill="currentColor" /> Stop
+          <Square size={13} fill="currentColor" /> Stop
         </button>
-
         <button
           onClick={spin}
           disabled={isSpinning || choices.length === 0}
-          className={`relative flex items-center gap-1.5 px-6 py-2 rounded-xl font-bold text-sm tracking-wide transition-all duration-150 select-none border-2
-            ${isSpinning || choices.length === 0
-              ? 'bg-stone-100 dark:bg-stone-800 border-stone-300 dark:border-stone-600 text-stone-600 dark:text-stone-400 cursor-not-allowed'
-              : 'bg-crimson-600 border-transparent text-white hover:-translate-y-0.5 active:translate-y-0'
-            }`}
+          className="btn-primary !min-h-[50px] !px-8 !text-base"
           aria-label="Spin the wheel"
         >
-          {choices.length === 0 ? 'Add choices first' : (
-            <><Zap size={14} /> Spin Now</>
-          )}
+          {choices.length === 0 ? 'Add choices first' : isSpinning ? 'Spinning…' : <><Zap size={16} /> Spin the wheel</>}
         </button>
       </div>
     </div>

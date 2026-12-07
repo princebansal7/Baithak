@@ -56,17 +56,15 @@ const ChoiceItem: React.FC<ChoiceItemProps> = ({ choice, index, onUpdate, onDele
     <div
       ref={setNodeRef}
       style={style as React.CSSProperties}
-      className={`group flex gap-2 px-3 py-2.5 rounded-xl transition-all duration-150
-        ${isEditing ? 'items-start' : 'items-center'}
-        ${isDragging ? 'shadow-2xl border-crimson-600' : 'hover:bg-stone-100 dark:hover:bg-white/5'}
-        bg-stone-50 dark:bg-white/[0.03]
-        border-2 border-transparent hover:border-stone-300 dark:hover:border-stone-600`}
+      className={`group flex gap-2 px-2 py-2 rounded-xl transition-colors duration-150
+        ${isEditing ? 'items-start bg-[var(--raised)]' : 'items-center'}
+        ${isDragging ? 'bg-[var(--paper)] shadow-lg ring-1 ring-[var(--border-color)]' : 'hover:bg-[var(--raised)]'}`}
     >
       {/* Drag handle */}
       <button
         {...attributes}
         {...listeners}
-        className={`flex-shrink-0 cursor-grab active:cursor-grabbing text-stone-600 dark:text-stone-400 hover:text-stone-600 dark:hover:text-stone-300 transition-colors touch-none p-0.5 rounded ${isEditing ? 'mt-1' : ''}`}
+        className={`flex-shrink-0 cursor-grab active:cursor-grabbing text-stone-300 dark:text-stone-600 group-hover:text-stone-500 dark:group-hover:text-stone-400 transition-colors touch-none p-0.5 rounded ${isEditing ? 'mt-2' : ''}`}
         aria-label="Drag to reorder"
         tabIndex={-1}
       >
@@ -75,13 +73,13 @@ const ChoiceItem: React.FC<ChoiceItemProps> = ({ choice, index, onUpdate, onDele
 
       {/* Color dot */}
       <span
-        className={`flex-shrink-0 w-3 h-3 rounded-full ring-2 ring-white/20 ${isEditing ? 'mt-1.5' : ''}`}
+        className={`flex-shrink-0 w-3.5 h-3.5 rounded-full ${isEditing ? 'mt-3' : ''}`}
         style={{ backgroundColor: choice.color }}
         aria-hidden="true"
       />
 
       {/* Index */}
-      <span className={`flex-shrink-0 text-xs text-stone-500 dark:text-stone-500 w-5 text-right font-mono ${isEditing ? 'mt-1' : ''}`}>
+      <span className={`flex-shrink-0 text-sm text-stone-400 dark:text-stone-500 w-5 text-right tabular-nums ${isEditing ? 'mt-2' : ''}`}>
         {index + 1}
       </span>
 
@@ -98,7 +96,7 @@ const ChoiceItem: React.FC<ChoiceItemProps> = ({ choice, index, onUpdate, onDele
             }}
             maxLength={60}
             placeholder="Choice name"
-            className="w-full bg-white dark:bg-stone-900 rounded-lg px-3 py-1 text-sm text-stone-900 dark:text-white outline-none border-2 border-crimson-600 min-w-0"
+            className="field !min-h-[38px] !bg-[var(--paper)] !border-crimson-600"
             aria-label={`Edit choice ${index + 1}`}
           />
           <input
@@ -109,8 +107,8 @@ const ChoiceItem: React.FC<ChoiceItemProps> = ({ choice, index, onUpdate, onDele
               if (e.key === 'Escape') cancelEdit();
             }}
             maxLength={140}
-            placeholder="Description (optional) — shown when this choice wins"
-            className="w-full bg-white dark:bg-stone-900 rounded-lg px-3 py-1 text-xs text-stone-600 dark:text-stone-300 outline-none border-2 border-stone-300 dark:border-stone-600 focus:border-crimson-600 min-w-0"
+            placeholder="Description, shown when this choice wins (optional)"
+            className="field !min-h-[38px] !text-sm !bg-[var(--paper)]"
             aria-label={`Edit description for choice ${index + 1}`}
           />
         </div>
@@ -120,14 +118,14 @@ const ChoiceItem: React.FC<ChoiceItemProps> = ({ choice, index, onUpdate, onDele
           onDoubleClick={() => setIsEditing(true)}
         >
           <span
-            className="block text-sm font-medium text-stone-700 dark:text-stone-200 truncate"
+            className="block font-medium text-stone-800 dark:text-stone-100 truncate"
             title={choice.label}
           >
             {choice.label}
           </span>
           {choice.description && (
             <span
-              className="block text-xs text-stone-600 dark:text-stone-400 truncate"
+              className="block text-sm text-stone-500 dark:text-stone-400 truncate"
               title={choice.description}
             >
               {choice.description}
@@ -159,14 +157,14 @@ const ChoiceItem: React.FC<ChoiceItemProps> = ({ choice, index, onUpdate, onDele
           <>
             <button
               onClick={() => setIsEditing(true)}
-              className="w-7 h-7 rounded-lg flex items-center justify-center text-stone-600 dark:text-stone-400 hover:text-crimson-600 dark:hover:text-crimson-400 hover:bg-stone-200 dark:hover:bg-white/10 opacity-0 group-hover:opacity-100 transition-all duration-150"
+              className="w-7 h-7 rounded-lg flex items-center justify-center text-stone-600 dark:text-stone-400 hover:text-crimson-600 dark:hover:text-crimson-400 hover:bg-stone-200 dark:hover:bg-white/10 lg:opacity-0 lg:group-hover:opacity-100 focus-visible:opacity-100 transition-all duration-150"
               aria-label={`Edit ${choice.label}`}
             >
               <Pencil size={12} />
             </button>
             <button
               onClick={() => onDelete(choice.id)}
-              className="w-7 h-7 rounded-lg flex items-center justify-center text-stone-600 dark:text-stone-400 hover:text-red-500 dark:hover:text-red-400 hover:bg-red-100 dark:hover:bg-red-500/20 opacity-0 group-hover:opacity-100 transition-all duration-150"
+              className="w-7 h-7 rounded-lg flex items-center justify-center text-stone-600 dark:text-stone-400 hover:text-red-500 dark:hover:text-red-400 hover:bg-red-100 dark:hover:bg-red-500/20 lg:opacity-0 lg:group-hover:opacity-100 focus-visible:opacity-100 transition-all duration-150"
               aria-label={`Delete ${choice.label}`}
             >
               <Trash2 size={12} />

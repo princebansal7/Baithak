@@ -14,176 +14,69 @@ function hexToRgb(hex: string): [number, number, number] {
   return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
 }
 
+// The same bottle as the landing page (see Landing.tsx), drawn in its 200×52 design units:
+// neck points along +x, pivot at the middle, tip at x≈98.
+const BOTTLE_BODY = new Path2D(
+  'M-74 -22 H-4 C14 -22 22 -8 36 -8 H92 a6 6 0 0 1 0 16 H36 C22 8 14 22 -4 22 H-74 a22 22 0 0 1 0 -44Z'
+);
+
 function drawBottle(
   ctx: CanvasRenderingContext2D,
   scale: number,
   glowIntensity: number
 ) {
-  const s = scale;
-
-  const bodyLeft   = -s * 0.92;
-  const bodyRight  = -s * 0.05;
-  const shoulRight =  s * 0.27;
-  const neckRight  =  s * 1.00;
-  const bodyHalf   =  s * 0.245;
-  const neckHalf   =  s * 0.067;
-  const baseR      =  s * 0.245;
-
-  const buildBottlePath = () => {
-    ctx.beginPath();
-    ctx.arc(bodyLeft + baseR, 0, baseR, Math.PI / 2, -Math.PI / 2, false);
-    ctx.lineTo(bodyRight, -bodyHalf);
-    ctx.bezierCurveTo(
-      bodyRight + (shoulRight - bodyRight) * 0.45, -bodyHalf,
-      shoulRight - (shoulRight - bodyRight) * 0.25, -neckHalf * 1.2,
-      shoulRight, -neckHalf
-    );
-    ctx.lineTo(neckRight - neckHalf, -neckHalf);
-    ctx.arc(neckRight - neckHalf, 0, neckHalf, -Math.PI / 2, Math.PI / 2, false);
-    ctx.lineTo(shoulRight, neckHalf);
-    ctx.bezierCurveTo(
-      shoulRight - (shoulRight - bodyRight) * 0.25, neckHalf * 1.2,
-      bodyRight + (shoulRight - bodyRight) * 0.45, bodyHalf,
-      bodyRight, bodyHalf
-    );
-    ctx.lineTo(bodyLeft + baseR, bodyHalf);
-    ctx.closePath();
-  };
-
-  const bw = neckRight - bodyLeft + 4;
-
-  // ── Base fill with drop shadow (vertical gradient for top/bottom curvature) ──
+  const k = scale / 98;
   ctx.save();
-  ctx.shadowColor = 'rgba(0,0,0,0.65)';
-  ctx.shadowBlur  = 22;
-  buildBottlePath();
-  const vertGrad = ctx.createLinearGradient(0, -bodyHalf, 0, bodyHalf);
-  vertGrad.addColorStop(0,    '#1a6e1a');
-  vertGrad.addColorStop(0.22, '#1e8a1e');
-  vertGrad.addColorStop(0.48, '#28a028');
-  vertGrad.addColorStop(0.52, '#28a028');
-  vertGrad.addColorStop(0.78, '#1e8a1e');
-  vertGrad.addColorStop(1,    '#1a6e1a');
-  ctx.fillStyle = vertGrad;
+  ctx.scale(k, k);
+
+  // Shadow on the rug
+  ctx.beginPath();
+  ctx.ellipse(4, 10, 98, 16, 0, 0, Math.PI * 2);
+  ctx.fillStyle = 'rgba(5,8,31,0.35)';
   ctx.fill();
-  ctx.restore();
 
-  // ── Horizontal depth modulation (rim shadow + cylindrical highlight band) ──
-  ctx.save();
-  buildBottlePath();
-  ctx.clip();
-  const horizGrad = ctx.createLinearGradient(bodyLeft, 0, bodyRight + s * 0.35, 0);
-  horizGrad.addColorStop(0,    'rgba(0,0,0,0)');       // no darkening at base — keeps green visible
-  horizGrad.addColorStop(0.10, 'rgba(0,0,0,0.06)');
-  horizGrad.addColorStop(0.22, 'rgba(120,255,120,0.20)');
-  horizGrad.addColorStop(0.40, 'rgba(0,0,0,0)');
-  horizGrad.addColorStop(0.68, 'rgba(0,0,0,0.14)');
-  horizGrad.addColorStop(1.00, 'rgba(0,0,0,0.40)');
-  ctx.fillStyle = horizGrad;
-  ctx.fillRect(bodyLeft - 2, -bodyHalf - 2, bw, bodyHalf * 2 + 4);
-  ctx.restore();
-
-  // ── Outline ──────────────────────────────────────────────────────────────
-  ctx.save();
-  buildBottlePath();
-  ctx.strokeStyle = 'rgba(0,28,0,0.68)';
+  // Green glass
+  const glass = ctx.createLinearGradient(0, -22, 0, 22);
+  glass.addColorStop(0, '#156a32');
+  glass.addColorStop(0.45, '#2ea052');
+  glass.addColorStop(1, '#0f4f25');
+  ctx.fillStyle = glass;
+  ctx.fill(BOTTLE_BODY);
+  ctx.strokeStyle = '#0a3a1a';
   ctx.lineWidth = 1.5;
+  ctx.stroke(BOTTLE_BODY);
+
+  // Rani label with marigold stripes
+  ctx.fillStyle = '#c2185b';
+  ctx.fillRect(-62, -22, 34, 44);
+  ctx.strokeStyle = '#f2a516';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(-62, -9); ctx.lineTo(-28, -9);
+  ctx.moveTo(-62, 9); ctx.lineTo(-28, 9);
   ctx.stroke();
-  ctx.restore();
 
-  // ── Primary specular highlight ────────────────────────────────────────────
-  ctx.save();
-  buildBottlePath();
-  ctx.clip();
-  const hlCx = (bodyLeft + baseR + bodyRight) * 0.45;  // upper-center of body
-  const hlCy = -bodyHalf * 0.52;
-  const hlGrad = ctx.createRadialGradient(hlCx, hlCy, 0, hlCx, hlCy, s * 0.24);
-  hlGrad.addColorStop(0,    'rgba(255,255,255,0.52)');
-  hlGrad.addColorStop(0.42, 'rgba(255,255,255,0.18)');
-  hlGrad.addColorStop(1,    'rgba(255,255,255,0)');
-  ctx.fillStyle = hlGrad;
-  ctx.fillRect(bodyLeft - 2, -bodyHalf - 2, bw, bodyHalf * 2 + 4);
-  ctx.beginPath();
-  ctx.ellipse(hlCx - s * 0.01, hlCy - bodyHalf * 0.06, s * 0.026, bodyHalf * 0.068, -0.12, 0, Math.PI * 2);
-  ctx.fillStyle = 'rgba(255,255,255,0.80)';
-  ctx.fill();
-  ctx.restore();
+  // Highlights
+  ctx.strokeStyle = 'rgba(255,255,255,0.35)';
+  ctx.lineCap = 'round';
+  ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.moveTo(-70, -14); ctx.lineTo(-8, -14); ctx.stroke();
+  ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(44, -4); ctx.lineTo(86, -4); ctx.stroke();
 
-  // ── Neck highlight ────────────────────────────────────────────────────────
-  ctx.save();
-  buildBottlePath();
-  ctx.clip();
-  ctx.beginPath();
-  ctx.ellipse(shoulRight * 0.65, -neckHalf * 0.52, s * 0.013, neckHalf * 0.46, 0, 0, Math.PI * 2);
-  ctx.fillStyle = 'rgba(255,255,255,0.40)';
-  ctx.fill();
-  ctx.restore();
-
-  // ── Label band ────────────────────────────────────────────────────────────
-  ctx.save();
-  const bandX = shoulRight + s * 0.03;
-  const bandW = s * 0.12;
-  ctx.beginPath();
-  ctx.roundRect(bandX, -neckHalf * 1.05, bandW, neckHalf * 2.1, neckHalf * 0.35);
-  ctx.shadowColor = 'rgba(0,0,0,0.45)';
-  ctx.shadowBlur = 5;
-  const bandGrad = ctx.createLinearGradient(0, -neckHalf, 0, neckHalf);
-  bandGrad.addColorStop(0,    '#6a0e0e');
-  bandGrad.addColorStop(0.30, '#c62828');
-  bandGrad.addColorStop(0.50, '#f44336');
-  bandGrad.addColorStop(0.70, '#c62828');
-  bandGrad.addColorStop(1,    '#6a0e0e');
-  ctx.fillStyle = bandGrad;
-  ctx.fill();
-  ctx.shadowBlur = 0;
-  ctx.beginPath();
-  ctx.roundRect(bandX + bandW * 0.18, -neckHalf * 0.72, bandW * 0.28, neckHalf * 0.60, 2);
-  ctx.fillStyle = 'rgba(255,255,255,0.25)';
-  ctx.fill();
-  ctx.restore();
-
-  // ── Bottle lip ────────────────────────────────────────────────────────────
-  ctx.save();
-  const lipX = neckRight - neckHalf;
-  ctx.beginPath();
-  ctx.arc(lipX, 0, neckHalf + 2, -Math.PI * 0.55, Math.PI * 0.55, false);
-  ctx.arc(lipX, 0, neckHalf - 2, Math.PI * 0.55, -Math.PI * 0.55, true);
-  ctx.closePath();
-  const lipGrad = ctx.createLinearGradient(0, -neckHalf, 0, neckHalf);
-  lipGrad.addColorStop(0,   '#2a882a');
-  lipGrad.addColorStop(0.5, '#4dbb4d');
-  lipGrad.addColorStop(1,   '#2a882a');
-  ctx.fillStyle = lipGrad;
-  ctx.fill();
-  ctx.restore();
-
-  // ── Base cap specular highlight (small bright dot, upper area) ───────────
-  ctx.save();
-  buildBottlePath();
-  ctx.clip();
-  const basHlX = bodyLeft + baseR * 0.48;
-  const basHlY = -bodyHalf * 0.48;
-  ctx.beginPath();
-  ctx.ellipse(basHlX, basHlY, s * 0.022, bodyHalf * 0.055, -0.15, 0, Math.PI * 2);
-  ctx.fillStyle = 'rgba(255,255,255,0.75)';
-  ctx.fill();
-  ctx.restore();
-
-  // ── Spinning tip glow ─────────────────────────────────────────────────────
+  // Spinning tip glow
   if (glowIntensity > 0) {
-    ctx.save();
-    const tipX = neckRight;
-    const gR = neckHalf * 4.5 + glowIntensity * s * 0.18;
-    const tipGrad = ctx.createRadialGradient(tipX, 0, 0, tipX, 0, gR);
-    tipGrad.addColorStop(0,    `rgba(255,235,80,${+(0.92 * glowIntensity).toFixed(2)})`);
-    tipGrad.addColorStop(0.35, `rgba(255,160,20,${+(0.55 * glowIntensity).toFixed(2)})`);
-    tipGrad.addColorStop(1,    'rgba(255,100,0,0)');
+    const gR = 30 + glowIntensity * 18;
+    const tip = ctx.createRadialGradient(98, 0, 0, 98, 0, gR);
+    tip.addColorStop(0, `rgba(255,214,90,${+(0.9 * glowIntensity).toFixed(2)})`);
+    tip.addColorStop(0.35, `rgba(242,165,22,${+(0.5 * glowIntensity).toFixed(2)})`);
+    tip.addColorStop(1, 'rgba(242,165,22,0)');
     ctx.beginPath();
-    ctx.arc(tipX, 0, gR, 0, Math.PI * 2);
-    ctx.fillStyle = tipGrad;
+    ctx.arc(98, 0, gR, 0, Math.PI * 2);
+    ctx.fillStyle = tip;
     ctx.fill();
-    ctx.restore();
   }
+  ctx.restore();
 }
 
 /* ─── draw player avatar: circle with large initial only ────────────────────── */
@@ -245,7 +138,7 @@ function drawPlayerHead(
     const nameSz    = Math.max(7, Math.min(baseSz, Math.floor(maxW / (shortName.length * 0.62))));
 
     // Initial (upper)
-    ctx.font = `800 ${Math.round(r * 0.44)}px "Space Grotesk", system-ui, sans-serif`;
+    ctx.font = `800 ${Math.round(r * 0.44)}px Mukta, system-ui, sans-serif`;
     ctx.strokeStyle = 'rgba(0,0,0,0.50)';
     ctx.lineWidth   = 3;
     ctx.lineJoin    = 'round';
@@ -256,7 +149,7 @@ function drawPlayerHead(
     ctx.fillText(initial, px, py - r * 0.20);
 
     // Name (lower)
-    ctx.font = `700 ${nameSz}px "Space Grotesk", system-ui, sans-serif`;
+    ctx.font = `700 ${nameSz}px Mukta, system-ui, sans-serif`;
     ctx.lineWidth   = 2;
     ctx.shadowBlur  = 3;
     ctx.strokeText(shortName, px, py + r * 0.42);
@@ -264,7 +157,7 @@ function drawPlayerHead(
     ctx.fillText(shortName, px, py + r * 0.42);
   } else {
     // Very small circle: just initial
-    ctx.font = `800 ${Math.round(r * 0.70)}px "Space Grotesk", system-ui, sans-serif`;
+    ctx.font = `800 ${Math.round(r * 0.70)}px Mukta, system-ui, sans-serif`;
     ctx.strokeStyle = 'rgba(0,0,0,0.55)';
     ctx.lineWidth   = 3;
     ctx.lineJoin    = 'round';
@@ -295,43 +188,56 @@ function drawScene(
   ctx.clearRect(0, 0, size, size);
   if (n === 0) return;
 
-  /* ── table surface ─────────────────────────────────────────────────── */
+  /* ── table surface: a round neel rug, same weave as the landing page ── */
   const tableR = size * 0.44;
-  const tableSurface = ctx.createRadialGradient(cx, cy, 0, cx, cy, tableR);
-  if (isDark) {
-    tableSurface.addColorStop(0,   'rgba(36,31,24,0.92)');
-    tableSurface.addColorStop(0.7, 'rgba(27,23,18,0.95)');
-    tableSurface.addColorStop(1,   'rgba(20,17,13,0.88)');
-  } else {
-    tableSurface.addColorStop(0,   'rgba(253,250,243,0.9)');
-    tableSurface.addColorStop(0.7, 'rgba(240,232,210,0.92)');
-    tableSurface.addColorStop(1,   'rgba(225,213,180,0.8)');
-  }
   ctx.save();
   ctx.beginPath();
   ctx.arc(cx, cy, tableR, 0, Math.PI * 2);
-  ctx.fillStyle = tableSurface;
-  ctx.shadowColor = 'rgba(0,0,0,0.4)';
-  ctx.shadowBlur = 30;
-  ctx.shadowOffsetY = 8;
+  const rug = ctx.createRadialGradient(cx, cy, 0, cx, cy, tableR);
+  rug.addColorStop(0, '#23307a');
+  rug.addColorStop(1, '#1b2563');
+  ctx.fillStyle = rug;
+  ctx.shadowColor = isDark ? 'rgba(0,0,0,0.5)' : 'rgba(26,23,64,0.25)';
+  ctx.shadowBlur = 24;
+  ctx.shadowOffsetY = 6;
   ctx.fill();
   ctx.restore();
 
-  // Table ring
+  // Marigold border with a ring of woven diamonds inside it
   ctx.save();
   ctx.beginPath();
-  ctx.arc(cx, cy, tableR, 0, Math.PI * 2);
-  ctx.strokeStyle = isDark ? '#f5efe0' : '#1a1712';
+  ctx.arc(cx, cy, tableR - 3, 0, Math.PI * 2);
+  ctx.strokeStyle = '#f2a516';
   ctx.lineWidth = 3;
+  ctx.stroke();
+  const ringR = tableR - 14;
+  const count = Math.max(24, Math.round((ringR * Math.PI * 2) / 22));
+  const d = Math.max(3, size * 0.011);
+  for (let k = 0; k < count; k++) {
+    const a = (k / count) * Math.PI * 2;
+    ctx.save();
+    ctx.translate(cx + ringR * Math.cos(a), cy + ringR * Math.sin(a));
+    ctx.rotate(a);
+    ctx.beginPath();
+    ctx.moveTo(0, -d); ctx.lineTo(d, 0); ctx.lineTo(0, d); ctx.lineTo(-d, 0); ctx.closePath();
+    ctx.fillStyle = k % 2 ? '#d81b60' : '#f2a516';
+    ctx.fill();
+    ctx.restore();
+  }
+  ctx.beginPath();
+  ctx.arc(cx, cy, tableR - 25, 0, Math.PI * 2);
+  ctx.strokeStyle = 'rgba(243,241,250,0.18)';
+  ctx.lineWidth = 1;
+  ctx.setLineDash([2, 5]);
   ctx.stroke();
   ctx.restore();
 
   /* ── players ────────────────────────────────────────────────────────── */
   // Circles at 70 % of table radius so they stay well clear of the bottle
-  const playerR      = tableR * 0.70;
+  const playerR      = tableR * 0.66;
   const arcPerPlayer = (playerR * Math.PI * 2) / n;
   // Scale with canvas: max = 22% of tableR so circles grow on large screens
-  const avatarR      = Math.max(18, Math.min(tableR * 0.22, arcPerPlayer * 0.40));
+  const avatarR      = Math.max(18, Math.min(tableR * 0.2, arcPerPlayer * 0.40));
   const segAngle     = (Math.PI * 2) / n;
 
   players.forEach((player, i) => {
@@ -499,6 +405,14 @@ const SpinBottleGame: React.FC<SpinBottleGameProps> = ({ soundEnabled, isDark, o
     rafPulseRef.current = requestAnimationFrame(loop);
     return () => cancelAnimationFrame(rafPulseRef.current);
   }, [winnerIdx, render]);
+
+  // Leaving the game mid-spin stops the bottle and its sound, so nothing finishes off-screen.
+  useEffect(() => () => {
+    cancelAnimationFrame(animRef.current);
+    cancelAnimationFrame(rafPulseRef.current);
+    isSpinningRef.current = false;
+    stopBottleSpin();
+  }, [stopBottleSpin]);
 
   // Notify a parent (e.g. the Combo tab) whenever the bottle picks a player
   useEffect(() => {
@@ -756,168 +670,119 @@ const SpinBottleGame: React.FC<SpinBottleGameProps> = ({ soundEnabled, isDark, o
     : 'cursor-default';
 
   return (
-    <div className="flex flex-col lg:flex-row gap-5 w-full">
-      {/* ── Canvas + hint + result (order-1 on mobile so it appears first) ── */}
-      <div className="flex-1 flex flex-col items-center gap-4 min-w-0 order-1 lg:order-2">
-
-        {/* Canvas card — hint + canvas + buttons all inside the same card */}
-        <div className="glass-card p-4 w-full flex flex-col items-center gap-3">
-          <p className="text-xs text-stone-500 dark:text-stone-400 select-none">
-            Drag &amp; flick the bottle to spin
-          </p>
-
-          <div
-            ref={containerRef}
-            className="relative w-full"
-            style={{ maxWidth: 520, aspectRatio: '1 / 1' }}
-          >
-            <canvas
-              ref={canvasRef}
-              width={size}
-              height={size}
-              onPointerDown={onPointerDown}
-              onPointerMove={onPointerMove}
-              onPointerUp={onPointerUp}
-              onPointerCancel={onPointerUp}
-              onKeyDown={onKeyDown}
-              tabIndex={0}
-              aria-label="Spin the bottle — drag and flick to spin"
-              className={`${cursor} transition-[filter] duration-150 rounded-full outline-none select-none`}
-              style={{ width: size, height: size, display: 'block', touchAction: 'none' }}
-            />
-            {isDragging && (
-              <div
-                className="absolute inset-0 rounded-full pointer-events-none"
-                style={{ boxShadow: '0 0 0 3px rgba(224,71,44,0.55)' }}
-              />
-            )}
-          </div>
-
-          {/* Buttons — inside the card, same as Spin Wheel */}
-          <div className="flex gap-2">
-            <button
-              onClick={stopBottle}
-              disabled={!isSpinning}
-              className={`flex items-center gap-1.5 px-4 py-2 rounded-xl font-bold text-sm transition-all duration-150 select-none border-2
-                ${isSpinning
-                  ? 'bg-red-600 border-[var(--ink)] text-white hover:-translate-y-0.5 active:translate-y-0'
-                  : 'bg-transparent border-stone-300 dark:border-stone-600 text-stone-600 dark:text-stone-400 cursor-not-allowed'
-                }`}
-              aria-label="Stop the bottle"
-            >
-              <Square size={12} fill="currentColor" /> Stop
-            </button>
-
-            <button
-              onClick={randomFlick}
-              disabled={!canFlick || isSpinning}
-              className={`flex items-center gap-1.5 px-6 py-2 rounded-xl font-bold text-sm transition-all duration-150 select-none border-2
-                ${!canFlick || isSpinning
-                  ? 'bg-stone-100 dark:bg-stone-800 border-stone-300 dark:border-stone-600 text-stone-600 dark:text-stone-400 cursor-not-allowed'
-                  : 'bg-teal-700 border-[var(--ink)] text-white hover:-translate-y-0.5 active:translate-y-0'
-                }`}
-              aria-label="Random spin"
-            >
-              {!canFlick ? 'Need 2+ players' : (
-                <><Shuffle size={14} /> Random Spin</>
-              )}
-            </button>
-          </div>
+    <div className="grid lg:grid-cols-[minmax(0,1fr)_360px] gap-5 items-start w-full">
+      {/* ── Stage: table, controls, result ── */}
+      <div className="glass-card p-4 sm:p-8 flex flex-col items-center gap-5 min-w-0">
+        <div
+          ref={containerRef}
+          className="relative w-full"
+          style={{ maxWidth: 520, aspectRatio: '1 / 1' }}
+        >
+          <canvas
+            ref={canvasRef}
+            width={size}
+            height={size}
+            onPointerDown={onPointerDown}
+            onPointerMove={onPointerMove}
+            onPointerUp={onPointerUp}
+            onPointerCancel={onPointerUp}
+            onKeyDown={onKeyDown}
+            tabIndex={0}
+            aria-label="Spin the bottle. Drag and flick it, or press Enter for a random spin"
+            className={`${cursor} rounded-full select-none`}
+            style={{ width: size, height: size, display: 'block', touchAction: 'none' }}
+          />
         </div>
 
-        {/* Result banner */}
-        <AnimatePresence>
-          {winner && !isSpinning && (
-            <motion.div
-              key={winner.id + String(winnerIdx)}
-              initial={{ opacity: 0, y: 20, scale: 0.9 }}
-              animate={{ opacity: 1, y: 0, scale: 1 }}
-              exit={{ opacity: 0, y: -10, scale: 0.95 }}
-              transition={{ type: 'spring', stiffness: 380, damping: 28 }}
-              className="w-full max-w-sm rounded-3xl overflow-hidden"
-              style={{
-                background: 'var(--paper)',
-                border: '3px solid var(--ink)',
-                boxShadow: '6px 6px 0 var(--shadow-color)',
-              }}
-            >
-              <div
-                className="h-2.5 w-full"
-                style={{ backgroundImage: `repeating-linear-gradient(45deg, ${winner.color} 0 10px, var(--ink) 10px 20px)` }}
-              />
-              <div className="p-5 flex items-center gap-4">
-                <motion.div
+        {/* Result, or how to spin */}
+        <div className="min-h-[64px] w-full max-w-md flex items-center justify-center" aria-live="polite">
+          <AnimatePresence mode="wait">
+            {winner && !isSpinning ? (
+              <motion.div
+                key={winner.id + String(winnerIdx)}
+                initial={{ opacity: 0, y: 8 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0 }}
+                transition={{ type: 'spring', stiffness: 380, damping: 28 }}
+                className="flex items-center gap-3.5 w-full"
+              >
+                <motion.span
                   initial={{ scale: 0 }}
                   animate={{ scale: 1 }}
                   transition={{ delay: 0.1, type: 'spring', stiffness: 500 }}
-                  className="w-14 h-14 rounded-full flex items-center justify-center text-white font-display text-lg flex-shrink-0 border-[3px] border-[var(--ink)]"
-                  style={{ backgroundColor: winner.color }}
+                  className="w-14 h-14 rounded-full flex items-center justify-center text-white font-display text-2xl flex-shrink-0 pt-1"
+                  style={{ backgroundColor: winner.color, boxShadow: '0 3px 0 rgba(26,23,64,0.3)' }}
                 >
-                  {winner.name.slice(0, 2).toUpperCase()}
-                </motion.div>
-                <div className="flex-1 min-w-0">
-                  <p className="text-xs font-bold text-stone-500 dark:text-stone-400 uppercase tracking-widest">The bottle chose</p>
-                  <p className="font-display text-xl text-stone-900 dark:text-white truncate">
-                    {winner.name}
-                  </p>
-                  <p className="text-sm text-stone-500 dark:text-stone-400">It's your turn!</p>
-                </div>
+                  {winner.name[0]?.toUpperCase()}
+                </motion.span>
+                <span className="flex-1 min-w-0">
+                  <span className="block text-stone-500 dark:text-stone-400 leading-tight">The bottle points at</span>
+                  <span className="block font-display text-3xl leading-tight text-stone-900 dark:text-white truncate">{winner.name}</span>
+                </span>
                 <button
                   onClick={() => {
                     cancelAnimationFrame(rafPulseRef.current);
                     setWinnerIdx(-1);
                     render(rotRef.current, -1, false);
                   }}
-                  className="flex-shrink-0 w-9 h-9 rounded-xl flex items-center justify-center border-2 border-stone-300 dark:border-stone-600 text-stone-500 dark:text-stone-400 hover:border-[var(--ink)] hover:text-[var(--ink)] transition-all"
-                  aria-label="Dismiss result"
+                  className="icon-btn flex-shrink-0"
+                  aria-label="Clear the result"
+                  title="Clear the result"
                 >
-                  <RotateCcw size={16} />
+                  <RotateCcw size={17} />
                 </button>
+              </motion.div>
+            ) : (
+              <motion.p key="hint" initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="hint text-center text-base">
+                {!canFlick
+                  ? 'Add at least two players to spin.'
+                  : isSpinning
+                  ? 'Round and round it goes…'
+                  : 'Grab the bottle and flick it, or let it spin on its own.'}
+              </motion.p>
+            )}
+          </AnimatePresence>
+        </div>
+
+        <div className="flex gap-2.5">
+          <button onClick={stopBottle} disabled={!isSpinning} className="btn-secondary !min-h-[50px]" aria-label="Stop the bottle">
+            <Square size={13} fill="currentColor" /> Stop
+          </button>
+          <button onClick={randomFlick} disabled={!canFlick || isSpinning} className="btn-primary !min-h-[50px] !px-8 !text-base">
+            <Shuffle size={16} /> Spin for me
+          </button>
+        </div>
+      </div>
+
+      {/* ── Players panel ── */}
+      <aside className="glass-card overflow-hidden lg:sticky lg:top-20">
+        <button
+          onClick={() => setPlayersExpanded((e) => !e)}
+          className="w-full flex items-center gap-2 px-5 py-4 text-left hover:bg-[var(--raised)] transition-colors"
+          aria-expanded={playersExpanded}
+        >
+          <Users size={17} className="text-crimson-600 dark:text-crimson-400 flex-shrink-0" />
+          <span className="panel-title pt-1">Players</span>
+          <span className="text-stone-500 dark:text-stone-400">{players.length}</span>
+          <span className="ml-auto text-stone-500 dark:text-stone-400">
+            {playersExpanded ? <ChevronUp size={17} /> : <ChevronDown size={17} />}
+          </span>
+        </button>
+        <AnimatePresence initial={false}>
+          {playersExpanded && (
+            <motion.div
+              initial={{ height: 0, opacity: 0 }}
+              animate={{ height: 'auto', opacity: 1 }}
+              exit={{ height: 0, opacity: 0 }}
+              transition={{ duration: 0.22, ease: 'easeInOut' }}
+              className="overflow-hidden"
+            >
+              <div className="px-5 pb-5 flex flex-col overflow-hidden" style={{ height: 'clamp(320px, calc(100vh - 13rem), 640px)' }}>
+                <PeopleSetup players={players} onChange={(p) => { setWinnerIdx(-1); setPlayers(p); }} />
               </div>
             </motion.div>
           )}
         </AnimatePresence>
-      </div>
-
-      {/* ── Collapsible players panel (order-2 on mobile, order-1 on desktop) ── */}
-      <aside className="w-full lg:w-72 xl:w-80 flex-shrink-0 order-2 lg:order-1">
-        <div className="glass-card overflow-hidden">
-          {/* Toggle header */}
-          <button
-            onClick={() => setPlayersExpanded((e) => !e)}
-            className="w-full flex items-center gap-2 px-4 py-3.5 text-sm font-bold text-stone-800 dark:text-stone-200 hover:bg-black/5 dark:hover:bg-white/5 transition-all"
-            aria-expanded={playersExpanded}
-          >
-            <Users size={15} className="text-crimson-600 dark:text-crimson-400 flex-shrink-0" />
-            <span>Players</span>
-            <span className="text-xs font-normal text-stone-600 dark:text-stone-400">
-              ({players.length})
-            </span>
-            <span className="ml-auto text-stone-600 dark:text-stone-400">
-              {playersExpanded ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
-            </span>
-          </button>
-
-          {/* Collapsible content */}
-          <AnimatePresence initial={false}>
-            {playersExpanded && (
-              <motion.div
-                initial={{ height: 0, opacity: 0 }}
-                animate={{ height: 'auto', opacity: 1 }}
-                exit={{ height: 0, opacity: 0 }}
-                transition={{ duration: 0.22, ease: 'easeInOut' }}
-                className="overflow-hidden"
-              >
-                <div
-                  className="p-4 pt-2 flex flex-col overflow-hidden"
-                  style={{ height: 'clamp(300px, 52vh, 680px)' }}
-                >
-                  <PeopleSetup players={players} onChange={(p) => { setWinnerIdx(-1); setPlayers(p); }} />
-                </div>
-              </motion.div>
-            )}
-          </AnimatePresence>
-        </div>
       </aside>
     </div>
   );

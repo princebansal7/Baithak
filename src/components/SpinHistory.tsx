@@ -1,6 +1,6 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Clock, Trash2, ChevronDown, ChevronUp } from 'lucide-react';
+import { Trash2 } from 'lucide-react';
 import { SpinResult } from '../types';
 
 interface SpinHistoryProps {
@@ -8,91 +8,47 @@ interface SpinHistoryProps {
   onClear: () => void;
 }
 
-const SpinHistory: React.FC<SpinHistoryProps> = ({ history, onClear }) => {
-  const [expanded, setExpanded] = useState(false);
+const formatTime = (ts: number) => {
+  const d = new Date(ts);
+  const now = new Date();
+  const diff = (now.getTime() - ts) / 1000;
+  if (diff < 60) return 'just now';
+  if (diff < 3600) return `${Math.floor(diff / 60)}m ago`;
+  if (d.toDateString() === now.toDateString()) {
+    return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  }
+  return d.toLocaleDateString([], { month: 'short', day: 'numeric' });
+};
 
-  const formatTime = (ts: number) => {
-    const d = new Date(ts);
-    const now = new Date();
-    const diff = (now.getTime() - ts) / 1000;
-    if (diff < 60) return 'just now';
-    if (diff < 3600) return `${Math.floor(diff / 60)}m ago`;
-    if (d.toDateString() === now.toDateString()) {
-      return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-    }
-    return d.toLocaleDateString([], { month: 'short', day: 'numeric' });
-  };
+const SpinHistory: React.FC<SpinHistoryProps> = ({ history, onClear }) => {
+  if (history.length === 0) {
+    return <p className="hint text-center py-10">Spin the wheel and each result shows up here.</p>;
+  }
 
   return (
-    <div className="glass-card overflow-hidden">
-      <div className="group flex items-center justify-between hover:bg-black/5 dark:hover:bg-white/5 transition-all">
-        <button
-          onClick={() => setExpanded((e) => !e)}
-          className="flex-1 flex items-center gap-2 px-4 py-3 text-sm font-bold text-stone-700 dark:text-stone-200 transition-colors"
-          aria-expanded={expanded}
-        >
-          <Clock size={14} className="text-crimson-600 dark:text-crimson-400" />
-          History
-          <span className="text-xs text-stone-600 dark:text-stone-400 font-normal">({history.length})</span>
-          <span className="ml-auto">
-            {expanded ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
-          </span>
+    <div className="flex flex-col h-full min-h-0">
+      <div className="flex items-center justify-between mb-2">
+        <span className="hint">{history.length} spin{history.length !== 1 ? 's' : ''}, newest first</span>
+        <button onClick={onClear} className="btn-ghost !min-h-[34px] !px-2.5 !text-sm">
+          <Trash2 size={14} /> Clear history
         </button>
-        {history.length > 0 && (
-          <button
-            onClick={onClear}
-            className="px-3 py-3 text-stone-300 dark:text-stone-600 hover:text-red-500 dark:hover:text-red-400 transition-colors duration-150"
-            aria-label="Clear history"
-            title="Clear history"
-          >
-            <Trash2 size={14} />
-          </button>
-        )}
       </div>
-
-      <AnimatePresence>
-        {expanded && (
-          <motion.div
-            initial={{ height: 0, opacity: 0 }}
-            animate={{ height: 'auto', opacity: 1 }}
-            exit={{ height: 0, opacity: 0 }}
-            transition={{ duration: 0.2 }}
-            className="overflow-hidden"
-          >
-            <div
-              className="px-3 pb-3 space-y-1.5 max-h-52 overflow-y-auto"
-              style={{ scrollbarWidth: 'thin', scrollbarColor: 'rgba(224,71,44,0.35) transparent' }}
+      <ol className="flex-1 overflow-y-auto min-h-0 -mx-1 px-1">
+        <AnimatePresence initial={false}>
+          {[...history].reverse().map((result) => (
+            <motion.li
+              key={result.id}
+              initial={{ opacity: 0, y: -6 }}
+              animate={{ opacity: 1, y: 0 }}
+              className="flex items-center gap-3 py-2.5 border-b border-[var(--border-color)] last:border-0"
             >
-              {history.length === 0 ? (
-                <p className="text-xs text-stone-600 dark:text-stone-400 text-center py-4">No spins yet</p>
-              ) : (
-                <AnimatePresence initial={false}>
-                  {[...history].reverse().map((result) => (
-                    <motion.div
-                      key={result.id}
-                      initial={{ opacity: 0, x: -10 }}
-                      animate={{ opacity: 1, x: 0 }}
-                      exit={{ opacity: 0, x: 10 }}
-                      className="flex items-center gap-2.5 px-3 py-2 rounded-xl border-2 border-transparent hover:border-stone-300 dark:hover:border-stone-600 bg-stone-50 dark:bg-white/[0.03] transition-all group"
-                    >
-                      <span
-                        className="w-2.5 h-2.5 rounded-full flex-shrink-0 border border-[var(--ink)]"
-                        style={{ backgroundColor: result.choice.color }}
-                      />
-                      <span className="flex-1 text-xs font-medium text-stone-700 dark:text-stone-200 truncate">
-                        {result.choice.label}
-                      </span>
-                      <span className="text-xs text-stone-600 dark:text-stone-400 flex-shrink-0">
-                        {formatTime(result.timestamp)}
-                      </span>
-                    </motion.div>
-                  ))}
-                </AnimatePresence>
-              )}
-            </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+              <span className="w-3 h-3 rounded-full flex-shrink-0" style={{ backgroundColor: result.choice.color }} />
+              <span className="flex-1 font-medium text-stone-800 dark:text-stone-100 truncate">{result.choice.label}</span>
+              <span className="text-sm text-stone-500 dark:text-stone-400 flex-shrink-0 tabular-nums">{formatTime(result.timestamp)}</span>
+            </motion.li>
+          ))}
+        </AnimatePresence>
+      </ol>
     </div>
   );
 };

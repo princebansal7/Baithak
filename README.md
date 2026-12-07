@@ -19,6 +19,8 @@ A collection of party games, picking tools and a little festival fireworks show 
 - Type a name or message (up to 30 characters) and it is spelled out in fireworks: a volley of colourful shells first, then the text appears inside a burst. Long messages wrap onto several lines and scale to fit any screen.
 - Rendered sharply at the device's native pixel density (up to 3x), with real recorded burst sounds that follow the sound toggle.
 
+The site opens on a landing page: a dhurrie rug with the six games laid around a bottle. Tap the bottle to let it pick a game, or choose one from the list. Every game has its own link (`/#/pictionary`, `/#/wheel`, `/#/bottle`, `/#/combo`, `/#/splash`, `/#/fireworks`), so the back button works and you can share a game directly.
+
 The game switcher collapses into a dropdown on phones and tablets and shows as a full tab bar on larger screens.
 
 ## Running locally
