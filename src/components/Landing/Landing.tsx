@@ -11,7 +11,8 @@ interface LandingProps {
 }
 
 // Games sit around the rug clockwise from the top; the bottle's neck points right at 0°.
-const angleOf = (i: number) => -90 + i * (360 / GAMES.length);
+const STEP = 360 / GAMES.length;
+const angleOf = (i: number) => -90 + i * STEP;
 
 /* ─── The table: a round neel rug, same weave as the Spin Bottle game ───── */
 const Rug: React.FC = () => (
@@ -93,13 +94,13 @@ const Landing: React.FC<LandingProps> = ({ onNavigate, soundEnabled }) => {
     const target = current + (reduceMotion ? 0 : 360 * (4 + Math.floor(Math.random() * 2))) + toTarget;
     setPicked(null);
     setSpinning(true);
-    lastTickRef.current = Math.floor(current / 60);
+    lastTickRef.current = Math.floor((current + STEP / 2) / STEP);
     spinRef.current = animate(rotation, target, {
       duration: reduceMotion ? 0.2 : 3.4,
       ease: [0.15, 0.75, 0.2, 1],
       onUpdate: (v) => {
         // a soft tick each time the neck passes a game
-        const seg = Math.floor((v + 30) / 60);
+        const seg = Math.floor((v + STEP / 2) / STEP);
         if (seg !== lastTickRef.current) { lastTickRef.current = seg; playTick(); }
       },
       onComplete: () => {
@@ -119,7 +120,7 @@ const Landing: React.FC<LandingProps> = ({ onNavigate, soundEnabled }) => {
             What are we playing tonight?
           </h1>
           <p className="mt-5 text-lg sm:text-xl leading-relaxed text-stone-600 dark:text-stone-300 max-w-[34rem]">
-            Six party games for one phone and a room full of people. Spin the bottle and let it choose, or pick one yourself.
+            Seven party games for one phone and a room full of people. Spin the bottle and let it choose, or pick one yourself.
           </p>
         </div>
 
@@ -193,7 +194,7 @@ const Landing: React.FC<LandingProps> = ({ onNavigate, soundEnabled }) => {
                 {spinning ? 'Spinning…' : 'Spin the bottle'}
               </button>
               <a href="#games" className="font-semibold text-stone-600 dark:text-stone-300 underline decoration-mustard-500 decoration-2 underline-offset-4 hover:text-stone-900 dark:hover:text-white">
-                Or see all six games
+                Or see all seven games
               </a>
             </div>
           )}

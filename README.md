@@ -6,6 +6,12 @@ A collection of party games, picking tools and a little festival fireworks show 
 
 **Pictionary** — Team drawing game. Set up teams and players, pick a difficulty, and each player takes a turn drawing a secret word while their team guesses before the timer runs out (2 minutes by default). Correct guesses score points, wrong guesses and skips cost a point, and scores are tracked per player and per team.
 
+**Imposter** — A pass-the-phone social deduction game for 3 to 20 players. The crew all get one secret word; the imposters get a different but related one (Cucumber and Zucchini, Docker and Kubernetes). Each player sees their word in private, everyone gives a one-word clue, and the group votes out whoever doesn't fit.
+- Five modes: **Classic** (nobody knows their role), **Informed Imposters**, **Role Reveal**, **Mystery** (no category, harder pairs) and **No Word** (imposters get no word). The host can also type their own pair.
+- A deck of 541 word pairs in 25 categories, from Bollywood and cricket to DevOps, with easy, medium and hard levels. Add, import and export your own pairs as JSON.
+- Optional round timer, group or secret voting with tie rules, an imposters' last guess, and a leaderboard. Games, scores and settings are saved in this browser, and a refresh never lands on a secret word.
+- The word list lives in `src/components/Imposter/data/wordPairs.ts`; game logic is a pure state machine in `src/components/Imposter/engine/`.
+
 **Spin Wheel** — Add your own choices (truth-or-dare prompts, food options, movie picks, anything), spin the wheel, and let it land on one. Comes preloaded with a party-game deck. Tracks spin history and stats.
 
 **Spin Bottle** — Add your players, flick the bottle, and see who it points to. Physics-based spin with drag-to-flick or a random-spin button.
@@ -19,7 +25,7 @@ A collection of party games, picking tools and a little festival fireworks show 
 - Type a name or message (up to 30 characters) and it is spelled out in fireworks: a volley of colourful shells first, then the text appears inside a burst. Long messages wrap onto several lines and scale to fit any screen.
 - Rendered sharply at the device's native pixel density (up to 3x), with real recorded burst sounds that follow the sound toggle.
 
-The site opens on a landing page: a dhurrie rug with the six games laid around a bottle. Tap the bottle to let it pick a game, or choose one from the list. Every game has its own link (`/#/pictionary`, `/#/wheel`, `/#/bottle`, `/#/combo`, `/#/splash`, `/#/fireworks`), so the back button works and you can share a game directly.
+The site opens on a landing page: a dhurrie rug with the seven games laid around a bottle. Tap the bottle to let it pick a game, or choose one from the list. Every game has its own link (`/#/pictionary`, `/#/wheel`, `/#/bottle`, `/#/combo`, `/#/splash`, `/#/fireworks`, `/#/imposter`), so the back button works and you can share a game directly.
 
 The game switcher collapses into a dropdown on phones and tablets and shows as a full tab bar on larger screens.
 
@@ -30,4 +36,4 @@ npm install
 npm run dev
 ```
 
-Build for production with `npm run build`.
+Build for production with `npm run build`. Run the unit tests with `npm test`.

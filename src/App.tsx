@@ -21,6 +21,7 @@ import FluidColorGame from './components/FluidColor/FluidColorGame';
 import ComboGame from './components/Combo/ComboGame';
 import PictionaryGame from './components/Pictionary/PictionaryGame';
 import FireworksGame from './components/Fireworks/FireworksGame';
+import ImposterGame from './components/Imposter/ImposterGame';
 
 const App: React.FC = () => {
   const { theme, toggleTheme, isDark } = useTheme();
@@ -78,6 +79,8 @@ const App: React.FC = () => {
 
   const page = route === 'home' ? null : gameById(route);
   const fullBleed = route === 'fluid' || route === 'fireworks';
+  // Imposter has its own home screen and title, so it skips the shared title row
+  const ownShell = route === 'imposter';
 
   return (
     <div className={`app-bg flex flex-col min-h-screen ${isDark ? 'dark' : ''}`}>
@@ -105,7 +108,13 @@ const App: React.FC = () => {
             {route === 'fluid' && <FluidColorGame isDark={isDark} />}
             {route === 'fireworks' && <FireworksGame soundEnabled={soundEnabled} />}
 
-            {page && !fullBleed && (
+            {ownShell && (
+              <div className="max-w-[1180px] mx-auto px-3 sm:px-6 pt-5 sm:pt-7 pb-10">
+                <ImposterGame soundEnabled={soundEnabled} />
+              </div>
+            )}
+
+            {page && !fullBleed && !ownShell && (
               <div className="max-w-[1180px] mx-auto px-3 sm:px-6 pt-6 sm:pt-8 pb-10">
                 <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1 mb-5 sm:mb-7 px-1">
                   <h1 className="font-display text-3xl sm:text-4xl leading-none text-stone-900 dark:text-stone-50">{page.label}</h1>

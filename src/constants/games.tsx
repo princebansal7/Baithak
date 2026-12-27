@@ -1,7 +1,7 @@
 import React from 'react';
-import { Disc2, Droplets, Layers, Pencil, Sparkles } from 'lucide-react';
+import { Disc2, Droplets, Layers, Pencil, Sparkles, VenetianMask } from 'lucide-react';
 
-export type GameMode = 'wheel' | 'bottle' | 'fluid' | 'combo' | 'dict' | 'fireworks';
+export type GameMode = 'wheel' | 'bottle' | 'fluid' | 'combo' | 'dict' | 'fireworks' | 'imposter';
 
 export interface GameInfo {
   id: GameMode;
@@ -18,6 +18,11 @@ export const GAMES: GameInfo[] = [
     id: 'dict', slug: 'pictionary', label: 'Pictionary', hint: 'Draw it, guess it', tint: '#c2185b',
     about: 'Teams take turns drawing a secret word against the clock. Baithak picks the words, runs the timer and keeps score.',
     goodFor: '4 or more, split into teams',
+  },
+  {
+    id: 'imposter', slug: 'imposter', label: 'Imposter', hint: 'Trust no clue', tint: '#2a2163',
+    about: 'Everyone gets a secret word, except the imposters, whose word is slightly different. Give clues, then vote out who doesn’t fit.',
+    goodFor: '3 to 20, best with 5 to 12',
   },
   {
     id: 'wheel', slug: 'wheel', label: 'Spin Wheel', hint: 'Let the wheel decide', tint: '#b45309',
@@ -69,6 +74,7 @@ export const GameIcon: React.FC<{ id: GameMode; size?: number; className?: strin
     case 'combo': return <Layers {...props} />;
     case 'dict': return <Pencil {...props} />;
     case 'fireworks': return <Sparkles {...props} />;
+    case 'imposter': return <VenetianMask {...props} />;
     default: return <BottleIcon {...props} />;
   }
 };

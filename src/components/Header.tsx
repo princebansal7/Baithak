@@ -28,7 +28,7 @@ export const Wordmark: React.FC<{ onClick: () => void }> = ({ onClick }) => (
 );
 
 const Header: React.FC<HeaderProps> = ({ theme, onToggleTheme, soundEnabled, onToggleSound, route, onNavigate }) => {
-  // Below `lg` the game tabs collapse into one switcher that opens a menu.
+  // Below `xl` the game tabs collapse into one switcher that opens a menu.
   const [menuOpen, setMenuOpen] = useState(false);
   const current = route === 'home' ? null : gameById(route);
 
@@ -52,7 +52,7 @@ const Header: React.FC<HeaderProps> = ({ theme, onToggleTheme, soundEnabled, onT
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             transition={{ duration: 0.18 }}
-            className="fixed inset-0 z-20 lg:hidden cursor-default bg-stone-950/40"
+            className="fixed inset-0 z-20 xl:hidden cursor-default bg-stone-950/40"
           />
         )}
       </AnimatePresence>
@@ -61,8 +61,8 @@ const Header: React.FC<HeaderProps> = ({ theme, onToggleTheme, soundEnabled, onT
         <div className="relative h-full max-w-[1280px] mx-auto flex items-center gap-3 px-3 sm:px-5">
           <Wordmark onClick={() => onNavigate('home')} />
 
-          {/* ── Game tabs (lg and up) ───────────────────────────────────── */}
-          <nav className="hidden lg:flex items-stretch self-stretch mx-auto" aria-label="Games">
+          {/* ── Game tabs (xl and up) ───────────────────────────────────── */}
+          <nav className="hidden xl:flex items-stretch self-stretch mx-auto" aria-label="Games">
             {GAMES.map((g) => {
               const active = route === g.id;
               return (
@@ -87,13 +87,13 @@ const Header: React.FC<HeaderProps> = ({ theme, onToggleTheme, soundEnabled, onT
             })}
           </nav>
 
-          {/* ── Game switcher (below lg) ────────────────────────────────── */}
+          {/* ── Game switcher (below xl) ────────────────────────────────── */}
           <button
             onClick={() => setMenuOpen((o) => !o)}
             aria-expanded={menuOpen}
             aria-haspopup="menu"
             aria-controls="game-menu"
-            className="lg:hidden ml-auto min-w-0 btn-secondary !min-h-[38px] !px-3 !text-sm"
+            className="xl:hidden ml-auto min-w-0 btn-secondary !min-h-[38px] !px-3 !text-sm"
           >
             {current ? <GameIcon id={current.id} size={15} className="text-crimson-600 dark:text-crimson-400 flex-shrink-0" /> : null}
             <span className="truncate">{current ? current.label : 'Games'}</span>
@@ -101,7 +101,7 @@ const Header: React.FC<HeaderProps> = ({ theme, onToggleTheme, soundEnabled, onT
           </button>
 
           {/* ── Sound + theme ───────────────────────────────────────────── */}
-          <div className="flex items-center gap-0.5 flex-shrink-0 lg:ml-0">
+          <div className="flex items-center gap-0.5 flex-shrink-0 xl:ml-0">
             <button
               onClick={onToggleSound}
               className="icon-btn !w-10 !h-10"
@@ -120,7 +120,7 @@ const Header: React.FC<HeaderProps> = ({ theme, onToggleTheme, soundEnabled, onT
             </button>
           </div>
 
-          {/* ── Game menu panel (below lg) ──────────────────────────────── */}
+          {/* ── Game menu panel (below xl) ──────────────────────────────── */}
           <AnimatePresence>
             {menuOpen && (
               <motion.div
@@ -131,7 +131,7 @@ const Header: React.FC<HeaderProps> = ({ theme, onToggleTheme, soundEnabled, onT
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: -6 }}
                 transition={{ duration: 0.16, ease: 'easeOut' }}
-                className="lg:hidden absolute top-full right-3 sm:right-5 mt-2 glass-card p-1.5 flex flex-col w-[min(calc(100vw-1.5rem),21rem)]"
+                className="xl:hidden absolute top-full right-3 sm:right-5 mt-2 glass-card p-1.5 flex flex-col w-[min(calc(100vw-1.5rem),21rem)]"
               >
                 {GAMES.map((g) => {
                   const active = route === g.id;
