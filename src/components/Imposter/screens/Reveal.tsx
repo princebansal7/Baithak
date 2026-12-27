@@ -1,6 +1,6 @@
 import React from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
-import { Eye, EyeOff, Hand, MessageCircle, Users, VenetianMask } from 'lucide-react';
+import { Eye, EyeOff, MessageCircle, Users, VenetianMask } from 'lucide-react';
 import { currentRevealer, GameAction, playerById, secretFor } from '../engine/engine';
 import { GameState } from '../engine/types';
 import { Avatar, MaskLogo, Stage } from '../ui';
@@ -22,7 +22,7 @@ const Progress: React.FC<{ done: number; total: number }> = ({ done, total }) =>
   </div>
 );
 
-/** Pass → reveal → handoff. Only one player's secret can ever be on screen. */
+/** Pass → reveal → next player's name. Only one player's secret can ever be on screen. */
 export const Reveal: React.FC<Props> = ({ game, act }) => {
   const reduce = useReducedMotion();
   const total = game.revealOrder.length;
@@ -34,6 +34,7 @@ export const Reveal: React.FC<Props> = ({ game, act }) => {
     return (
       <Stage className="min-h-[min(640px,calc(100svh-8rem))] flex flex-col items-center justify-between gap-8 px-5 py-8 text-center">
         <Progress done={game.revealIndex} total={total} />
+        {/* keyed by player, so each new name fades in fresh after the last word is gone */}
         <motion.div key={player.id} initial={reduce ? false : { opacity: 0, scale: 0.94 }} animate={{ opacity: 1, scale: 1 }} className="flex flex-col items-center gap-3">
           <Avatar name={player.name} index={seatIndex} size={72} />
           <p className="text-stone-300 text-lg">Pass the device to</p>
@@ -120,26 +121,23 @@ export const Reveal: React.FC<Props> = ({ game, act }) => {
     );
   }
 
-  /* ── Between players: nothing secret, no names ───────────────────────── */
-  const done = game.revealIndex >= total;
+  /* ── Everyone has seen their word: back to the host ──────────────────── */
   const host = playerById(game, game.hostId);
   return (
     <motion.div initial={reduce ? false : { opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.35 }}>
       <Stage tone="black" className="min-h-[min(640px,calc(100svh-8rem))] flex flex-col items-center justify-between gap-8 px-5 py-8 text-center">
         <Progress done={game.revealIndex} total={total} />
         <div className="flex flex-col items-center gap-3">
-          {done ? <MessageCircle size={46} className="text-mustard-400" /> : <Hand size={46} className="text-stone-400" />}
-          <h2 className="font-display text-4xl sm:text-5xl text-white">{done ? 'Everyone has a word' : 'Pass it on'}</h2>
+          <MessageCircle size={46} className="text-mustard-400" />
+          <h2 className="font-display text-4xl sm:text-5xl text-white">Everyone has a word</h2>
           <p className="text-stone-300 text-lg max-w-xs">
-            {done
-              ? `Hand the device back${host ? ` to ${host.name}` : ' to the host'} to start the clues.`
-              : 'Give the device to the next player. Their name appears when they tap below.'}
+            Hand the device back{host ? ` to ${host.name}` : ' to the host'} to start the clues.
           </p>
         </div>
         <div className="w-full max-w-sm flex flex-col gap-2">
-          {done && <MaskLogo size={56} className="mx-auto mb-2 opacity-80" />}
+          <MaskLogo size={56} className="mx-auto mb-2 opacity-80" />
           <button className="btn-primary w-full !min-h-[64px] !text-lg" onClick={() => act({ type: 'ready' })}>
-            {done ? 'Start the clues' : "I'm ready"}
+            Start the clues
           </button>
         </div>
       </Stage>

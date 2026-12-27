@@ -104,7 +104,7 @@ export interface VotingState {
   candidates: string[];
   voters: string[];
   index: number;
-  /** private voting only: pass the device, cast the ballot, hand it on */
+  /** private voting only: pass the device, cast the ballot; 'handoff' once everyone has voted */
   step: 'pass' | 'ballot' | 'handoff';
   ballots: Ballot[];
 }
@@ -127,7 +127,7 @@ export interface TimerState {
 export type Phase =
   | 'pass'        // privacy screen: pass the device to the next player
   | 'reveal'      // that player's secret is on screen
-  | 'handoff'     // neutral screen between players
+  | 'handoff'     // everyone has seen their word: hand the device to the host
   | 'discussion'
   | 'voting'
   | 'results'

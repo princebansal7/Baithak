@@ -1,15 +1,16 @@
 import React, { useEffect, useState } from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
-import { Check, Eye, Gavel, Hand, UserX, Vote as VoteIcon, VenetianMask, Users, ArrowRight } from 'lucide-react';
+import { Check, Eye, Gavel, UserX, Vote as VoteIcon, VenetianMask, Users, ArrowRight } from 'lucide-react';
 import { activePlayers, currentVoter, GameAction, playerById } from '../engine/engine';
 import { GameState, TieRule } from '../engine/types';
 import { TIE_RULES } from '../copy';
-import { Avatar, RoleBadge, Stage, buzz } from '../ui';
+import { Ask, Avatar, RoleBadge, Stage, buzz } from '../ui';
 
 interface Props {
   game: GameState;
   act: (a: GameAction) => void;
   sound: { playStart: () => void; playWin: () => void; playWrong: () => void; playCorrect: () => void };
+  ask?: Ask;
 }
 
 const seatOf = (g: GameState, id: string) => g.players.findIndex((p) => p.id === id);
@@ -89,6 +90,9 @@ export const Voting: React.FC<Props> = ({ game, act }) => {
           <p className="text-stone-300 text-lg">Pass the device to</p>
           <h2 className="font-display text-5xl sm:text-6xl text-white break-words max-w-full">{voter.name}</h2>
           <p className="text-stone-400 max-w-xs">Vote in private. Nobody sees your vote until everyone has voted.</p>
+          {v.ballots.length > 0 && (
+            <p className="text-sm text-mor-400 flex items-center gap-1.5"><Check size={15} /> {v.ballots.length} vote{v.ballots.length > 1 ? 's' : ''} saved so far</p>
+          )}
         </div>
         <button className="btn-primary w-full max-w-sm !min-h-[64px] !text-xl" onClick={() => act({ type: 'voter-ready' })}>
           <VoteIcon size={21} /> I'm {voter.name}, let me vote
@@ -133,18 +137,17 @@ export const Voting: React.FC<Props> = ({ game, act }) => {
     );
   }
 
-  // handoff: the ballot is already gone from the screen
-  const last = v.index + 1 >= total;
+  // everyone has voted: the last ballot is already gone from the screen
   return (
     <Stage tone="black" className={`${minH} flex flex-col items-center justify-between gap-8 px-5 py-8 text-center`}>
       {progress}
       <div className="flex flex-col items-center gap-3">
-        {last ? <Check size={46} className="text-mustard-400" /> : <Hand size={46} className="text-stone-400" />}
-        <h2 className="font-display text-4xl sm:text-5xl text-white">{last ? 'All votes are in' : 'Vote saved'}</h2>
-        <p className="text-stone-300 text-lg max-w-xs">{last ? 'Gather round for the count.' : 'Pass the device to the next voter.'}</p>
+        <Check size={46} className="text-mustard-400" />
+        <h2 className="font-display text-4xl sm:text-5xl text-white">All votes are in</h2>
+        <p className="text-stone-300 text-lg max-w-xs">Gather round for the count.</p>
       </div>
       <button className="btn-primary w-full max-w-sm !min-h-[64px] !text-lg" onClick={() => act({ type: 'next-voter' })}>
-        {last ? 'Count the votes' : "I'm ready"}
+        Count the votes
       </button>
     </Stage>
   );
@@ -152,7 +155,7 @@ export const Voting: React.FC<Props> = ({ game, act }) => {
 
 /* ─── Results of a private vote ────────────────────────────────────────────── */
 
-export const Results: React.FC<Props> = ({ game, act, sound }) => {
+export const Results: React.FC<Props> = ({ game, act, sound, ask }) => {
   const reduce = useReducedMotion();
   const r = game.results!;
   const v = game.voting!;
@@ -234,7 +237,9 @@ export const Results: React.FC<Props> = ({ game, act, sound }) => {
           <p className="font-semibold text-stone-900 dark:text-stone-50">Host, who goes out?</p>
           <div className="mt-3 grid sm:grid-cols-2 gap-2">
             {r.top.map((id) => (
-              <button key={id} className="btn-secondary !min-h-[56px] !justify-start" onClick={() => { if (window.confirm(`Vote ${name(id)} out?`)) act({ type: 'resolve', rule: 'host', targetId: id }); }}>
+              <button key={id} className="btn-secondary !min-h-[56px] !justify-start" onClick={async () => {
+                if (await ask?.({ title: `Vote ${name(id)} out?`, message: 'The host breaks the tie.', confirmLabel: 'Vote them out' })) act({ type: 'resolve', rule: 'host', targetId: id });
+              }}>
                 <Avatar name={name(id)} index={seatOf(game, id)} size={30} /> {name(id)}
               </button>
             ))}

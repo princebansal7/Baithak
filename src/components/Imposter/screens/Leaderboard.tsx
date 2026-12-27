@@ -47,7 +47,7 @@ export const Leaderboard: React.FC<{ board: Scoreboard; onReset: () => void; onB
       {rows.length > 0 && (
         <button
           className="btn-ghost self-center text-red-600 dark:text-red-400"
-          onClick={() => { if (window.confirm('Reset every score on the leaderboard? This cannot be undone.')) onReset(); }}
+          onClick={onReset}
         >
           <RotateCcw size={16} /> Reset scores
         </button>

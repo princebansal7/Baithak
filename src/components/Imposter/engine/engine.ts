@@ -299,11 +299,14 @@ export function reduce(g: GameState, a: GameAction, rng: Rng = secureRandom): Ga
       return g.phase === 'pass' && currentRevealer(g) ? { ...g, phase: 'reveal' } : g;
     case 'conceal':
       return g.phase === 'reveal' ? { ...g, phase: 'pass' } : g;
-    case 'pass-on':
-      return g.phase === 'reveal' ? { ...g, phase: 'handoff', revealIndex: g.revealIndex + 1 } : g;
+    case 'pass-on': {
+      // hiding the word goes straight to the next player's name; after the last one, to the host
+      if (g.phase !== 'reveal') return g;
+      const next = g.revealIndex + 1;
+      return { ...g, phase: next < g.revealOrder.length ? 'pass' : 'handoff', revealIndex: next };
+    }
     case 'ready':
-      if (g.phase !== 'handoff') return g;
-      return g.revealIndex < g.revealOrder.length ? { ...g, phase: 'pass' } : startRound(g, rng, true);
+      return g.phase === 'handoff' ? startRound(g, rng, true) : g;
     case 'privacy':
       if (g.phase === 'reveal') return { ...g, phase: 'pass' };
       if (g.phase === 'voting' && g.voting?.step === 'ballot') return { ...g, voting: { ...g.voting, step: 'pass' } };
@@ -328,12 +331,15 @@ export function reduce(g: GameState, a: GameAction, rng: Rng = secureRandom): Ga
       if (g.phase !== 'voting' || v?.method !== 'private' || v.step !== 'ballot') return g;
       const voterId = v.voters[v.index];
       if (ballotError(v, voterId, a.targetId)) return g;
-      return { ...g, voting: { ...v, step: 'handoff', ballots: [...v.ballots, { voterId, targetId: a.targetId }] } };
+      const ballots = [...v.ballots, { voterId, targetId: a.targetId }];
+      // straight on to the next voter's name; after the last vote, a screen to gather everyone
+      return v.index + 1 < v.voters.length
+        ? { ...g, voting: { ...v, index: v.index + 1, step: 'pass', ballots } }
+        : { ...g, voting: { ...v, step: 'handoff', ballots } };
     }
     case 'next-voter': {
       const v = g.voting;
       if (g.phase !== 'voting' || v?.method !== 'private' || v.step !== 'handoff') return g;
-      if (v.index + 1 < v.voters.length) return { ...g, voting: { ...v, index: v.index + 1, step: 'pass' } };
       return { ...g, phase: 'results', results: tally(v.ballots, v.candidates) };
     }
 

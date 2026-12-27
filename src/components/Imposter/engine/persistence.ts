@@ -61,6 +61,10 @@ export function restoreGame(json: string | null): GameState | null {
   g = { ...g, settings: normalizeSettings(g.settings) };
   if (g.phase === 'reveal') g = { ...g, phase: 'pass' };
   if (g.phase === 'voting' && g.voting?.step === 'ballot') g = { ...g, voting: { ...g.voting, step: 'pass' } };
+  // saves from before passing went straight to the next player
+  if (g.phase === 'handoff' && g.revealIndex < g.revealOrder.length) g = { ...g, phase: 'pass' };
+  const v = g.voting;
+  if (g.phase === 'voting' && v?.step === 'handoff' && v.index + 1 < v.voters.length) g = { ...g, voting: { ...v, index: v.index + 1, step: 'pass' } };
   return g;
 }
 

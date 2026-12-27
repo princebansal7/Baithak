@@ -9,7 +9,7 @@ import { applyGame, EMPTY_BOARD } from './engine/scoring';
 import { normalizeSettings, readStorage, restoreGame, restoreScores, STORAGE, writeStorage } from './engine/persistence';
 import { categoryList, DECK, makeCustomPair, poolFor, validateCustomPair } from './engine/words';
 import { CustomPairDraft, GameState, Settings, WordPair } from './engine/types';
-import { MaskLogo } from './ui';
+import { MaskLogo, useConfirm } from './ui';
 import { Home } from './screens/Home';
 import { HowTo } from './screens/HowTo';
 import { RosterState, Setup } from './screens/Setup';
@@ -61,6 +61,7 @@ const ImposterGame: React.FC<{ soundEnabled: boolean }> = ({ soundEnabled }) => 
   const [game, setGame] = useState<GameState | null>(() => restoreGame(readStorage(STORAGE.game)));
   const [view, setView] = useState<View>(() => (game && game.phase !== 'over' ? 'game' : 'home'));
   const [returnTo, setReturnTo] = useState<View>('home');
+  const { ask, dialog } = useConfirm();
 
   useEffect(() => writeStorage(STORAGE.game, game), [game]);
   useEffect(() => writeStorage(STORAGE.scores, board), [board]);
@@ -108,18 +109,24 @@ const ImposterGame: React.FC<{ soundEnabled: boolean }> = ({ soundEnabled }) => 
       playStart();
       go('game');
     } catch (e) {
-      window.alert(e instanceof Error ? e.message : 'Something went wrong starting the game.');
+      ask({ title: "Couldn't start the game", message: e instanceof Error ? e.message : 'Something went wrong.', confirmLabel: 'OK', alertOnly: true });
     }
   };
 
-  const newGame = () => {
-    if (game && game.phase !== 'over' && !window.confirm('Start a new game? The current game will end.')) return;
+  const newGame = async () => {
+    if (game && game.phase !== 'over' && !(await ask({
+      title: 'Start a new game?', message: 'The game in progress will end. Nobody wins and nothing is scored.',
+      confirmLabel: 'End it and start new', cancelLabel: 'Keep playing', danger: true,
+    }))) return;
     setGame(null);
     go('setup');
   };
 
-  const abandon = () => {
-    if (!window.confirm('End this game now? Nobody wins and nothing is scored.')) return;
+  const abandon = async () => {
+    if (!(await ask({
+      title: 'End this game?', message: 'Nobody wins, nothing is scored, and the words stay secret.',
+      confirmLabel: 'End game', cancelLabel: 'Keep playing', danger: true,
+    }))) return;
     setGame(null);
     go('home');
   };
@@ -136,7 +143,13 @@ const ImposterGame: React.FC<{ soundEnabled: boolean }> = ({ soundEnabled }) => 
 
   let body: React.ReactNode;
   if (view === 'howto') body = <HowTo onBack={() => go('home')} />;
-  else if (view === 'leaderboard') body = <Leaderboard board={board} onReset={() => setBoard(EMPTY_BOARD)} onBack={() => go(returnTo)} />;
+  else if (view === 'leaderboard') body = <Leaderboard
+      board={board}
+      onReset={async () => {
+        if (await ask({ title: 'Reset the leaderboard?', message: 'Every score and win is wiped. This cannot be undone.', confirmLabel: 'Reset scores', danger: true })) setBoard(EMPTY_BOARD);
+      }}
+      onBack={() => go(returnTo)}
+    />;
   else if (view === 'words') body = <WordManager pairs={customPairs} setPairs={setCustomPairs} makeId={() => newId()} onBack={() => go(returnTo)} />;
   else if (view === 'setup') {
     body = (
@@ -157,7 +170,7 @@ const ImposterGame: React.FC<{ soundEnabled: boolean }> = ({ soundEnabled }) => 
       case 'voting':
         body = <div className={privateVote ? narrow : ''}><Voting game={game} act={act} sound={sound} /></div>; break;
       case 'results':
-        body = <Results game={game} act={act} sound={sound} />; break;
+        body = <Results game={game} act={act} sound={sound} ask={ask} />; break;
       case 'elimination':
         body = <div className={narrow}><Elimination game={game} act={act} sound={sound} /></div>; break;
       case 'guess':
@@ -196,6 +209,7 @@ const ImposterGame: React.FC<{ soundEnabled: boolean }> = ({ soundEnabled }) => 
         </div>
       )}
       {body}
+      {dialog}
     </div>
   );
 };

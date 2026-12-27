@@ -43,8 +43,8 @@ function run(g: GameState, actions: GameAction[], rng: Rng = seededRandom(7)): G
 }
 
 function revealAll(g: GameState): GameState {
-  while (g.phase !== 'discussion') g = run(g, [{ type: 'reveal' }, { type: 'pass-on' }, { type: 'ready' }]);
-  return g;
+  while (g.phase === 'pass') g = run(g, [{ type: 'reveal' }, { type: 'pass-on' }]);
+  return run(g, [{ type: 'ready' }]);
 }
 
 /** Private voting: everyone votes for whoever `choose` says. */
@@ -52,7 +52,8 @@ function privateVote(g: GameState, choose: (voterId: string, candidates: string[
   while (g.phase === 'voting') {
     const v = g.voting!;
     const voter = v.voters[v.index];
-    g = run(g, [{ type: 'voter-ready' }, { type: 'cast', targetId: choose(voter, v.candidates) }, { type: 'next-voter' }]);
+    g = run(g, [{ type: 'voter-ready' }, { type: 'cast', targetId: choose(voter, v.candidates) }]);
+    if (g.voting?.step === 'handoff') g = run(g, [{ type: 'next-voter' }]);
   }
   return g;
 }
@@ -264,7 +265,7 @@ describe('secret cards per mode', () => {
 /* ─── Reveal flow ──────────────────────────────────────────────────────────── */
 
 describe('private reveal', () => {
-  it('walks every player through pass → reveal → handoff, one at a time', () => {
+  it('walks every player through pass → reveal, straight on to the next name, one at a time', () => {
     let g = deal(8);
     const seen: string[] = [];
     for (let i = 0; i < 8; i++) {
@@ -273,9 +274,10 @@ describe('private reveal', () => {
       g = run(g, [{ type: 'reveal' }]);
       seen.push(currentRevealer(g)!.id);
       g = run(g, [{ type: 'pass-on' }]);
-      expect(g.phase).toBe('handoff');
-      g = run(g, [{ type: 'ready' }]);
+      // hiding goes directly to the next player's privacy screen; only the last pass hands back to the host
+      expect(g.phase).toBe(i < 7 ? 'pass' : 'handoff');
     }
+    g = run(g, [{ type: 'ready' }]);
     expect(g.phase).toBe('discussion');
     expect(seen.sort()).toEqual(g.players.map((p) => p.id).sort());
   });
@@ -284,10 +286,11 @@ describe('private reveal', () => {
     let g = run(deal(5), [{ type: 'reveal' }, { type: 'conceal' }, { type: 'reveal' }]);
     const first = currentRevealer(g)!.id;
     g = run(g, [{ type: 'pass-on' }]);
-    // nothing on the handoff screen can bring the last secret back
-    for (const a of [{ type: 'reveal' }, { type: 'conceal' }, { type: 'pass-on' }] as GameAction[]) expect(reduce(g, a)).toBe(g);
-    g = run(g, [{ type: 'ready' }]);
+    // the next player's privacy screen: nothing can bring the last secret back
     expect(currentRevealer(g)!.id).not.toBe(first);
+    for (const a of [{ type: 'conceal' }, { type: 'pass-on' }, { type: 'ready' }] as GameAction[]) expect(reduce(g, a)).toBe(g);
+    // revealing now shows the new player's card, never the previous one
+    expect(currentRevealer(run(g, [{ type: 'reveal' }]))!.id).not.toBe(first);
   });
 
   it('hides the secret when the tab is hidden', () => {
@@ -411,7 +414,7 @@ describe('voting', () => {
 
   it('a refresh mid-ballot starts that voter over and keeps earlier votes', () => {
     let g = ready();
-    g = run(g, [{ type: 'voter-ready' }, { type: 'cast', targetId: g.voting!.candidates.find((c) => c !== g.voting!.voters[0])! }, { type: 'next-voter' }, { type: 'voter-ready' }]);
+    g = run(g, [{ type: 'voter-ready' }, { type: 'cast', targetId: g.voting!.candidates.find((c) => c !== g.voting!.voters[0])! }, { type: 'voter-ready' }]);
     const restored = restoreGame(JSON.stringify(g))!;
     expect(restored.voting!.step).toBe('pass');
     expect(restored.voting!.ballots).toHaveLength(1);
@@ -513,6 +516,12 @@ describe('persistence', () => {
     expect(restored.pair).toEqual(g.pair);
   });
 
+  it('moves an old-style save on a between-players screen to the next privacy screen', () => {
+    const g = run(deal(5), [{ type: 'reveal' }]);
+    const old = { ...g, phase: 'handoff', revealIndex: 1 };
+    expect(restoreGame(JSON.stringify(old))).toMatchObject({ phase: 'pass', revealIndex: 1 });
+  });
+
   it('discards damaged or foreign data instead of crashing', () => {
     expect(restoreGame('{not json')).toBeNull();
     expect(restoreGame(JSON.stringify({ v: 2 }))).toBeNull();
@@ -610,17 +619,18 @@ describe('acceptance: 8 players, 2 imposters, Classic', () => {
 
     // 11–12: one reveal at a time; after passing, nothing of it is left
     const revealed: string[] = [];
-    while (g.phase !== 'discussion') {
-      expect(g.phase).toBe('pass');
+    while (g.phase === 'pass') {
       g = run(g, [{ type: 'reveal' }], rng);
       const who = currentRevealer(g)!;
       expect(secretFor(g, who.id).word).toBe(wordFor(g, who.id));
       revealed.push(who.id);
       g = run(g, [{ type: 'pass-on' }], rng);
-      expect(g.phase).toBe('handoff');
-      expect(reduce(g, { type: 'reveal' }, rng)).toBe(g);
-      g = run(g, [{ type: 'ready' }], rng);
+      expect(reduce(g, { type: 'conceal' }, rng)).toBe(g);
+      if (g.phase === 'pass') expect(currentRevealer(g)!.id).not.toBe(who.id);
     }
+    expect(g.phase).toBe('handoff');
+    expect(reduce(g, { type: 'reveal' }, rng)).toBe(g);
+    g = run(g, [{ type: 'ready' }], rng);
     expect(new Set(revealed).size).toBe(8);
 
     // 13: a discussion round

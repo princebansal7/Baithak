@@ -1,5 +1,6 @@
-import React from 'react';
-import { Minus, Plus, Users, VenetianMask } from 'lucide-react';
+import React, { useCallback, useEffect, useState } from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
+import { AlertTriangle, Minus, Plus, Users, VenetianMask } from 'lucide-react';
 import { Role } from './engine/types';
 
 /** The mark: a domino mask, rani with a marigold edge. */
@@ -142,7 +143,93 @@ export const fmtTime = (ms: number) => {
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 };
 
-export const confirmAction = (message: string) => window.confirm(message);
+export interface ConfirmOptions {
+  title: string;
+  message?: string;
+  confirmLabel: string;
+  cancelLabel?: string;
+  /** red confirm button, for actions that end or wipe something */
+  danger?: boolean;
+  /** a notice with a single button */
+  alertOnly?: boolean;
+}
+export type Ask = (o: ConfirmOptions) => Promise<boolean>;
+
+/**
+ * The game's own confirm dialog, instead of the browser's prompt.
+ * `const { ask, dialog } = useConfirm()`, render `dialog`, then `if (await ask({...})) …`.
+ */
+export function useConfirm(): { ask: Ask; dialog: React.ReactNode } {
+  const [req, setReq] = useState<(ConfirmOptions & { resolve: (ok: boolean) => void }) | null>(null);
+  const ask = useCallback<Ask>((o) => new Promise((resolve) => setReq({ ...o, resolve })), []);
+  const close = useCallback((ok: boolean) => {
+    setReq((r) => {
+      r?.resolve(ok);
+      return null;
+    });
+  }, []);
+
+  useEffect(() => {
+    if (!req) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') close(false); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [req, close]);
+
+  const dialog = (
+    <AnimatePresence>
+      {req && (
+        <motion.div
+          key="confirm"
+          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-3 sm:p-6"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: 0.15 }}
+        >
+          <button className="absolute inset-0 bg-stone-950/60 backdrop-blur-[2px] cursor-default" aria-hidden tabIndex={-1} onClick={() => close(false)} />
+          <motion.div
+            role="alertdialog"
+            aria-modal="true"
+            aria-labelledby="imp-confirm-title"
+            aria-describedby={req.message ? 'imp-confirm-msg' : undefined}
+            className="relative w-full max-w-sm glass-card p-5 sm:p-6 !shadow-[0_18px_50px_rgba(5,4,20,0.45)]"
+            initial={{ y: 24, scale: 0.97 }}
+            animate={{ y: 0, scale: 1 }}
+            exit={{ y: 24, scale: 0.97 }}
+            transition={{ type: 'spring', stiffness: 420, damping: 32 }}
+          >
+            <div className="flex items-start gap-3.5">
+              <span className={`w-11 h-11 rounded-2xl flex items-center justify-center flex-shrink-0 ${req.danger ? 'bg-red-600 text-white' : 'bg-crimson-600 text-white'}`}>
+                {req.danger ? <AlertTriangle size={21} /> : <VenetianMask size={21} />}
+              </span>
+              <div className="min-w-0 pt-0.5">
+                <h2 id="imp-confirm-title" className="font-display text-2xl leading-tight text-stone-900 dark:text-stone-50">{req.title}</h2>
+                {req.message && <p id="imp-confirm-msg" className="mt-1.5 text-stone-600 dark:text-stone-300 leading-snug">{req.message}</p>}
+              </div>
+            </div>
+            <div className="mt-5 flex gap-2.5">
+              {!req.alertOnly && (
+                <button className="btn-secondary flex-1 !min-h-[52px]" onClick={() => close(false)} autoFocus>
+                  {req.cancelLabel ?? 'Cancel'}
+                </button>
+              )}
+              <button
+                className={`flex-1 !min-h-[52px] ${req.danger ? 'btn !bg-red-600 hover:!bg-red-700 text-white' : 'btn-primary'}`}
+                style={req.danger ? { boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.25), 0 3px 0 #991b1b' } : undefined}
+                onClick={() => close(true)}
+                autoFocus={req.alertOnly}
+              >
+                {req.confirmLabel}
+              </button>
+            </div>
+          </motion.div>
+        </motion.div>
+      )}
+    </AnimatePresence>
+  );
+  return { ask, dialog };
+}
 
 export const buzz = (pattern: number | number[]) => {
   try {
