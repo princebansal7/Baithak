@@ -3,9 +3,8 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { RotateCcw, Shuffle, ChevronDown, ChevronUp, Users, Square } from 'lucide-react';
 import { useSound } from '../../hooks/useSound';
 import { useLocalStorage } from '../../hooks/useLocalStorage';
-import { generateId } from '../../utils/id';
-import { getColorForIndex } from '../../constants/colors';
-import PeopleSetup, { Player } from './PeopleSetup';
+import PeopleSetup, { Player, defaultBottlePlayers } from './PeopleSetup';
+import EditableName from '../EditableName';
 
 /* ─── helpers ──────────────────────────────────────────────────────────────── */
 
@@ -80,6 +79,23 @@ function drawBottle(
 }
 
 /* ─── draw player avatar: circle with large initial only ────────────────────── */
+
+/** Where the players sit around the table, shared by drawing and double-tap hit-testing. */
+function seatGeometry(size: number, n: number) {
+  const tableR = size * 0.44;
+  // Circles at ~2/3 of the table radius so they stay well clear of the bottle
+  const playerR = tableR * 0.66;
+  const arcPerPlayer = (playerR * Math.PI * 2) / n;
+  // Scale with canvas: max = 20% of tableR so circles grow on large screens
+  const avatarR = Math.max(18, Math.min(tableR * 0.2, arcPerPlayer * 0.40));
+  return { playerR, avatarR, segAngle: (Math.PI * 2) / n };
+}
+
+function seatAt(size: number, n: number, i: number) {
+  const { playerR, segAngle } = seatGeometry(size, n);
+  const angle = segAngle * i - Math.PI / 2;
+  return { x: size / 2 + playerR * Math.cos(angle), y: size / 2 + playerR * Math.sin(angle) };
+}
 
 function drawPlayerHead(
   ctx: CanvasRenderingContext2D,
@@ -233,17 +249,10 @@ function drawScene(
   ctx.restore();
 
   /* ── players ────────────────────────────────────────────────────────── */
-  // Circles at 70 % of table radius so they stay well clear of the bottle
-  const playerR      = tableR * 0.66;
-  const arcPerPlayer = (playerR * Math.PI * 2) / n;
-  // Scale with canvas: max = 22% of tableR so circles grow on large screens
-  const avatarR      = Math.max(18, Math.min(tableR * 0.2, arcPerPlayer * 0.40));
-  const segAngle     = (Math.PI * 2) / n;
+  const { avatarR } = seatGeometry(size, n);
 
   players.forEach((player, i) => {
-    const angle    = segAngle * i - Math.PI / 2;
-    const px       = cx + playerR * Math.cos(angle);
-    const py       = cy + playerR * Math.sin(angle);
+    const { x: px, y: py } = seatAt(size, n, i);
     const isWinner = i === winnerIdx;
 
     // Winner halo
@@ -340,20 +349,12 @@ const SpinBottleGame: React.FC<SpinBottleGameProps> = ({ soundEnabled, isDark, o
   const [winnerIdx, setWinnerIdx]   = useState(-1);
   // collapsed by default on mobile, expanded on desktop
   const [playersExpanded, setPlayersExpanded] = useState(() => window.innerWidth >= 1024);
+  // Double-tap (or double-click) a player on the table to rename them there.
+  const [tableEdit, setTableEdit] = useState<{ id: string; x: number; y: number } | null>(null);
+  const lastTapRef = useRef<{ t: number; x: number; y: number }>({ t: 0, x: 0, y: 0 });
 
-  // Key bumped to v3 so new defaults load fresh for existing users
-  const [players, setPlayers] = useLocalStorage<Player[]>('stb-players-v3', [
-    { id: generateId(), name: 'Prince',    color: getColorForIndex(0)  },
-    { id: generateId(), name: 'Ujjwal',    color: getColorForIndex(1)  },
-    { id: generateId(), name: 'Prashant',  color: getColorForIndex(2)  },
-    { id: generateId(), name: 'Mona',      color: getColorForIndex(3)  },
-    { id: generateId(), name: 'Geeky',     color: getColorForIndex(4)  },
-    { id: generateId(), name: 'Radhika',   color: getColorForIndex(5)  },
-    { id: generateId(), name: 'Sangeetha', color: getColorForIndex(6)  },
-    { id: generateId(), name: 'Orro',      color: getColorForIndex(7)  },
-    { id: generateId(), name: 'Vikrant',   color: getColorForIndex(8)  },
-    { id: generateId(), name: 'Shraddha',  color: getColorForIndex(9)  },
-  ]);
+  // Key bumped to v4 so the shared default names load fresh for existing users
+  const [players, setPlayers] = useLocalStorage<Player[]>('stb-players-v4', defaultBottlePlayers());
 
   const { startBottleSpin, stopBottleSpin, playBottleStop } = useSound(soundEnabled);
 
@@ -525,6 +526,30 @@ const SpinBottleGame: React.FC<SpinBottleGameProps> = ({ soundEnabled, isDark, o
     [render, nearestPlayer, snapToPlayer, startBottleSpin, stopBottleSpin]
   );
 
+  /* ── a tap that didn't move the bottle: two in quick succession on a player renames them ── */
+  const onStillTap = useCallback(
+    (e: React.PointerEvent<HTMLCanvasElement>) => {
+      const rect = e.currentTarget.getBoundingClientRect();
+      const x = e.clientX - rect.left;
+      const y = e.clientY - rect.top;
+      const last = lastTapRef.current;
+      const isDouble = e.timeStamp - last.t < 400 && Math.hypot(x - last.x, y - last.y) < 24;
+      lastTapRef.current = isDouble ? { t: 0, x: 0, y: 0 } : { t: e.timeStamp, x, y };
+      if (!isDouble) return;
+      const n = players.length;
+      const { avatarR } = seatGeometry(size, n);
+      const hit = players.findIndex((_, i) => {
+        const seat = seatAt(size, n, i);
+        return Math.hypot(x - seat.x, y - seat.y) <= avatarR * 1.2;
+      });
+      if (hit >= 0) {
+        const seat = seatAt(size, n, hit);
+        setTableEdit({ id: players[hit].id, x: seat.x, y: seat.y });
+      }
+    },
+    [players, size]
+  );
+
   /* ── pointer down: begin drag, cancel any ongoing physics ────────────── */
   const onPointerDown = useCallback(
     (e: React.PointerEvent<HTMLCanvasElement>) => {
@@ -605,7 +630,7 @@ const SpinBottleGame: React.FC<SpinBottleGameProps> = ({ soundEnabled, isDark, o
 
       if (samples.length === 0) {
         if (hadSpin) finalizeStop();
-        else render(rotRef.current, -1, false);
+        else { render(rotRef.current, -1, false); onStillTap(e); }
         return;
       }
 
@@ -621,14 +646,14 @@ const SpinBottleGame: React.FC<SpinBottleGameProps> = ({ soundEnabled, isDark, o
       // Ignore micro-touches that weren't real flicks
       if (Math.abs(flickVel) < 0.0008) {
         if (hadSpin) finalizeStop();
-        else render(rotRef.current, -1, false); // just redraw at rest
+        else { render(rotRef.current, -1, false); onStillTap(e); } // just redraw at rest
         return;
       }
 
       const clamped = Math.max(-MAX_VELOCITY, Math.min(MAX_VELOCITY, flickVel));
       startPhysics(clamped);
     },
-    [startPhysics, render, nearestPlayer, snapToPlayer]
+    [startPhysics, render, nearestPlayer, snapToPlayer, onStillTap]
   );
 
   /* ── button: stop the bottle mid-spin ───────────────────────────────── */
@@ -692,6 +717,18 @@ const SpinBottleGame: React.FC<SpinBottleGameProps> = ({ soundEnabled, isDark, o
             className={`${cursor} rounded-full select-none`}
             style={{ width: size, height: size, display: 'block', touchAction: 'none' }}
           />
+          {tableEdit && players.some((p) => p.id === tableEdit.id) && (
+            <div className="absolute -translate-x-1/2 -translate-y-1/2 w-40 z-10" style={{ left: tableEdit.x, top: tableEdit.y }}>
+              <EditableName
+                value={players.find((p) => p.id === tableEdit.id)!.name}
+                onRename={(name) => setPlayers((ps) => ps.map((p) => (p.id === tableEdit.id ? { ...p, name } : p)))}
+                maxLength={20}
+                editing
+                onEditingChange={(on) => { if (!on) setTableEdit(null); }}
+                inputClassName="w-full text-center !shadow-lg"
+              />
+            </div>
+          )}
         </div>
 
         {/* Result, or how to spin */}
@@ -738,7 +775,7 @@ const SpinBottleGame: React.FC<SpinBottleGameProps> = ({ soundEnabled, isDark, o
                   ? 'Add at least two players to spin.'
                   : isSpinning
                   ? 'Round and round it goes…'
-                  : 'Grab the bottle and flick it, or let it spin on its own.'}
+                  : 'Grab the bottle and flick it, or let it spin on its own. Double-tap a player to rename them.'}
               </motion.p>
             )}
           </AnimatePresence>

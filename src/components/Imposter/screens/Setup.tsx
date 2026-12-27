@@ -9,6 +9,9 @@ import {
 } from '../engine/setup';
 import { CategoryInfo, RANDOM_MIX } from '../engine/words';
 import { CustomPairDraft, RosterPlayer, Settings } from '../engine/types';
+import { resizeNames } from '../../../constants/players';
+import PlayerCount from '../../PlayerCount';
+import EditableName from '../../EditableName';
 import { MODES, TIE_RULES, modeName } from '../copy';
 import { Avatar, Seg, Stepper, Toggle } from '../ui';
 
@@ -129,7 +132,7 @@ export const Setup: React.FC<SetupProps> = (props) => {
 const PlayersStep: React.FC<SetupProps> = ({ roster, setRoster, settings, makeId }) => {
   const [draft, setDraft] = useState('');
   const [message, setMessage] = useState<{ text: string; error: boolean } | null>(null);
-  const [editing, setEditing] = useState<{ id: string; name: string } | null>(null);
+  const [editingId, setEditingId] = useState<string | null>(null);
   const { players, hostId, hostPlays } = roster;
   const n = participants(players, hostId, hostPlays).length;
 
@@ -169,13 +172,17 @@ const PlayersStep: React.FC<SetupProps> = ({ roster, setRoster, settings, makeId
       return { ...r, players: ps };
     });
 
-  const saveEdit = () => {
-    if (!editing) return;
-    const err = validateName(editing.name, players, editing.id);
-    if (err) return setMessage({ text: err, error: true });
-    setRoster((r) => ({ ...r, players: r.players.map((p) => (p.id === editing.id ? { ...p, name: editing.name.trim().replace(/\s+/g, ' ') } : p)) }));
-    setEditing(null);
+  const rename = (id: string, name: string) =>
+    setRoster((r) => ({ ...r, players: r.players.map((p) => (p.id === id ? { ...p, name } : p)) }));
+
+  // Keeps everyone already listed (and their renames); adds the next default names or drops from the end.
+  const setCount = (count: number) => {
     setMessage(null);
+    setRoster((r) => {
+      const names = resizeNames(r.players.map((p) => p.name), count);
+      const next = names.map((name, i) => r.players[i] ?? { id: makeId(), name });
+      return { ...r, players: next, hostId: next.some((p) => p.id === r.hostId) ? r.hostId : next[0]?.id ?? null };
+    });
   };
 
   const k = n >= MIN_PLAYERS ? imposterCount(settings, n) : 0;
@@ -187,8 +194,17 @@ const PlayersStep: React.FC<SetupProps> = ({ roster, setRoster, settings, makeId
           <h2 className="panel-title !text-2xl">Who's playing?</h2>
           <span className="text-stone-500 dark:text-stone-400 font-semibold tabular-nums">{players.length} / {MAX_PLAYERS}</span>
         </div>
-        <p className="hint mt-1">5 to 12 is best. Add one at a time, or paste names separated by commas.</p>
-        <div className="flex gap-2 mt-4">
+        <div className="mt-4">
+          <PlayerCount
+            value={players.length}
+            min={MIN_PLAYERS}
+            max={MAX_PLAYERS}
+            onChange={setCount}
+            hint="5 to 12 is best. Names fill in for you; double-click one to rename."
+          />
+        </div>
+        <p className="hint mt-4">Or add your own names (optional). Paste several separated by commas.</p>
+        <div className="flex gap-2 mt-2">
           <input
             className="field !min-h-[52px] !text-base"
             placeholder="Name, or Asha, Ben, Chetan"
@@ -212,31 +228,22 @@ const PlayersStep: React.FC<SetupProps> = ({ roster, setRoster, settings, makeId
           <ul className="mt-1 flex flex-col divide-y divide-[var(--border-color)]">
             {players.map((p, i) => {
               const isHost = p.id === hostId;
-              const isEditing = editing?.id === p.id;
               return (
-                <li key={p.id} className="flex items-center gap-2 py-2">
+                <li key={p.id} className="flex items-center gap-2 py-2" onDoubleClick={() => setEditingId(p.id)}>
                   <span className="w-5 text-right text-sm text-stone-400 tabular-nums flex-shrink-0">{i + 1}</span>
                   <Avatar name={p.name} index={i} />
-                  {isEditing ? (
-                    <>
-                      <input
-                        className="field !min-h-[42px]"
-                        value={editing.name}
-                        onChange={(e) => setEditing({ id: p.id, name: e.target.value })}
-                        onKeyDown={(e) => { if (e.key === 'Enter') saveEdit(); if (e.key === 'Escape') setEditing(null); }}
-                        maxLength={MAX_NAME}
-                        autoFocus
-                        aria-label={`New name for ${p.name}`}
-                      />
-                      <button className="icon-btn !w-10 !h-10" onClick={saveEdit} aria-label="Save name"><Check size={18} /></button>
-                      <button className="icon-btn !w-10 !h-10" onClick={() => setEditing(null)} aria-label="Cancel"><X size={18} /></button>
-                    </>
-                  ) : (
-                    <>
-                      <span className="flex-1 min-w-0 flex items-center gap-2">
-                        <button className="font-semibold text-stone-900 dark:text-stone-50 truncate text-left" onClick={() => setEditing({ id: p.id, name: p.name })} title="Rename">
-                          {p.name}
-                        </button>
+                  <span className="flex-1 min-w-0 flex items-center gap-2">
+                        <EditableName
+                          value={p.name}
+                          onRename={(name) => rename(p.id, name)}
+                          validate={(name) => validateName(name, players, p.id)}
+                          onError={(err) => setMessage(err ? { text: err, error: true } : null)}
+                          maxLength={MAX_NAME}
+                          editing={editingId === p.id}
+                          onEditingChange={(on) => setEditingId(on ? p.id : null)}
+                          className="font-semibold text-stone-900 dark:text-stone-50 truncate"
+                          inputClassName="!min-h-[42px]"
+                        />
                         {isHost && (
                           <span className="inline-flex items-center gap-1 text-xs font-bold uppercase tracking-wide text-mustard-700 dark:text-mustard-400 flex-shrink-0">
                             <Crown size={13} /> Host{!hostPlays && ' · not playing'}
@@ -249,7 +256,7 @@ const PlayersStep: React.FC<SetupProps> = ({ roster, setRoster, settings, makeId
                             <Crown size={16} />
                           </button>
                         )}
-                        <button className="icon-btn !w-10 !h-10 hidden sm:inline-flex" onClick={() => setEditing({ id: p.id, name: p.name })} aria-label={`Rename ${p.name}`} title="Rename">
+                        <button className="icon-btn !w-10 !h-10 hidden sm:inline-flex" onClick={() => setEditingId(p.id)} aria-label={`Rename ${p.name}`} title="Rename">
                           <Pencil size={15} />
                         </button>
                         <button className="icon-btn !w-10 !h-10" onClick={() => move(i, -1)} disabled={i === 0} aria-label={`Move ${p.name} up`} title="Move up">
@@ -262,8 +269,6 @@ const PlayersStep: React.FC<SetupProps> = ({ roster, setRoster, settings, makeId
                           <Trash2 size={16} />
                         </button>
                       </span>
-                    </>
-                  )}
                 </li>
               );
             })}
@@ -271,7 +276,7 @@ const PlayersStep: React.FC<SetupProps> = ({ roster, setRoster, settings, makeId
         ) : (
           <p className="hint py-6 text-center">No players yet.</p>
         )}
-        {players.length > 0 && <p className="hint mt-2 sm:hidden">Tap a name to rename. Order is the seating order for clues.</p>}
+        {players.length > 0 && <p className="hint mt-2">Double-tap a name to rename. The order is the seating order for clues.</p>}
       </div>
 
       <div className="glass-card p-4 sm:px-6 sm:py-2">

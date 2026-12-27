@@ -9,6 +9,7 @@ import { applyGame, EMPTY_BOARD } from './engine/scoring';
 import { normalizeSettings, readStorage, restoreGame, restoreScores, STORAGE, writeStorage } from './engine/persistence';
 import { categoryList, DECK, makeCustomPair, poolFor, validateCustomPair } from './engine/words';
 import { CustomPairDraft, GameState, Settings, WordPair } from './engine/types';
+import { defaultNames } from '../../constants/players';
 import { MaskLogo, useConfirm } from './ui';
 import { Home } from './screens/Home';
 import { HowTo } from './screens/HowTo';
@@ -22,7 +23,11 @@ import { WordManager } from './screens/WordManager';
 
 type View = 'home' | 'howto' | 'setup' | 'leaderboard' | 'words' | 'game';
 
-const EMPTY_ROSTER: RosterState = { players: [], hostId: null, hostPlays: true };
+/** A ready-to-play roster from the shared default names; the first player hosts. */
+function defaultRoster(): RosterState {
+  const players = defaultNames().map((name) => ({ id: newId(), name }));
+  return { players, hostId: players[0].id, hostPlays: true };
+}
 const EMPTY_DRAFT: CustomPairDraft = { category: '', wordA: '', wordB: '', crewWord: 'random' };
 
 /** Storage written by an older version, or edited by hand, shouldn't crash the game. */
@@ -41,9 +46,13 @@ const ImposterGame: React.FC<{ soundEnabled: boolean }> = ({ soundEnabled }) => 
     [playTick, playTimeUp, playStart, playWin, playWrong, playCorrect]
   );
 
-  const [rawRoster, setRawRoster] = useLocalStorage<RosterState>(STORAGE.roster, EMPTY_ROSTER);
+  const [rawRoster, setRawRoster] = useLocalStorage<RosterState>(STORAGE.roster, defaultRoster());
   const roster = useMemo(() => cleanRoster(rawRoster), [rawRoster]);
   const setRoster = useCallback((fn: (r: RosterState) => RosterState) => setRawRoster((r) => fn(cleanRoster(r))), [setRawRoster]);
+  // A roster saved empty (before default names existed) gets filled in once.
+  useEffect(() => {
+    if (!roster.players.length) setRawRoster(defaultRoster());
+  }, []);
 
   const [rawSettings, setRawSettings] = useLocalStorage<Settings>(STORAGE.settings, DEFAULT_SETTINGS);
   const settings = useMemo(() => normalizeSettings(rawSettings), [rawSettings]);

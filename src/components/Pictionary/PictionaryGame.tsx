@@ -6,6 +6,9 @@ import { useSound } from '../../hooks/useSound';
 import { generateId } from '../../utils/id';
 import Confetti from '../Confetti';
 import { WORDS, DIFFICULTIES, Difficulty } from '../../constants/words';
+import { DEFAULT_PLAYER_COUNT, resizeNames } from '../../constants/players';
+import PlayerCount from '../PlayerCount';
+import EditableName from '../EditableName';
 
 interface DictPlayer { id: string; name: string; score: number }
 interface DictTeam { id: string; name: string; players: DictPlayer[]; nextPlayer: number }
@@ -21,6 +24,31 @@ interface PictionaryGameProps {
 const DEFAULT_SETTINGS: Settings = { correct: 2, wrong: -1, skip: -1, seconds: 120 };
 
 const newTeam = (name: string): DictTeam => ({ id: generateId(), name, players: [], nextPlayer: 0 });
+
+const MIN_PLAYERS = 1;
+const MAX_PLAYERS = 30;
+const totalPlayers = (ts: DictTeam[]) => ts.reduce((n, t) => n + t.players.length, 0);
+
+/**
+ * Sets the total number of players. New players take the next default names and join the
+ * smallest team; removing takes the last player from the biggest team. Everyone else stays put.
+ */
+function withPlayerCount(teams: DictTeam[], n: number): DictTeam[] {
+  if (!teams.length) return teams;
+  const ts = teams.map((t) => ({ ...t, players: t.players.slice() }));
+  const current = ts.flatMap((t) => t.players.map((p) => p.name));
+  for (const name of resizeNames(current, n).slice(current.length)) {
+    const smallest = ts.reduce((a, b) => (b.players.length < a.players.length ? b : a));
+    smallest.players.push({ id: generateId(), name, score: 0 });
+  }
+  while (totalPlayers(ts) > n) {
+    const biggest = ts.reduce((a, b) => (b.players.length >= a.players.length ? b : a));
+    biggest.players.pop();
+  }
+  return ts.map((t) => ({ ...t, nextPlayer: Math.min(t.nextPlayer, t.players.length) }));
+}
+
+const defaultTeams = () => withPlayerCount([newTeam('Team A'), newTeam('Team B')], DEFAULT_PLAYER_COUNT);
 
 const fmt = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 const signed = (n: number) => (n > 0 ? `+${n}` : String(n));
@@ -94,7 +122,7 @@ const TimerRing: React.FC<{ seconds: number; total: number; low: boolean }> = ({
 const PictionaryGame: React.FC<PictionaryGameProps> = ({ soundEnabled }) => {
   const { playTick, playWin, playStart, playCorrect, playWrong, playSkip, playTimeUp } = useSound(soundEnabled);
 
-  const [teams, setTeams] = useLocalStorage<DictTeam[]>('stw-pictionary-teams', [newTeam('Team A'), newTeam('Team B')]);
+  const [teams, setTeams] = useLocalStorage<DictTeam[]>('stw-pictionary-teams', defaultTeams());
   const [teamIdx, setTeamIdx] = useLocalStorage<number>('stw-pictionary-turn', 0);
   const [settings, setSettings] = useLocalStorage<Settings>('stw-pictionary-settings', DEFAULT_SETTINGS);
   const [difficulty, setDifficulty] = useLocalStorage<Difficulty>('stw-pictionary-diff', 'easy');
@@ -104,6 +132,11 @@ const PictionaryGame: React.FC<PictionaryGameProps> = ({ soundEnabled }) => {
   const [timeLeft, setTimeLeft] = useState(settings.seconds);
   const [log, setLog] = useState<{ action: Action; delta: number }[]>([]);
   const [playerDrafts, setPlayerDrafts] = useState<Record<string, string>>({});
+
+  // Teams saved before default names existed may have nobody in them: fill them in once.
+  useEffect(() => {
+    if (teams.length && totalPlayers(teams) === 0) setTeams((ts) => withPlayerCount(ts, DEFAULT_PLAYER_COUNT));
+  }, []);
 
   const endAtRef = useRef(0);
   const usedRef = useRef<Set<string>>(new Set());
@@ -135,6 +168,8 @@ const PictionaryGame: React.FC<PictionaryGameProps> = ({ soundEnabled }) => {
     );
     setPlayerDrafts((d) => ({ ...d, [teamId]: '' }));
   };
+  const renamePlayer = (playerId: string, name: string) =>
+    setTeams((ts) => ts.map((t) => ({ ...t, players: t.players.map((p) => (p.id === playerId ? { ...p, name } : p)) })));
   const removePlayer = (teamId: string, playerId: string) =>
     setTeams((ts) => ts.map((t) => (t.id === teamId ? { ...t, players: t.players.filter((p) => p.id !== playerId) } : t)));
 
@@ -142,7 +177,7 @@ const PictionaryGame: React.FC<PictionaryGameProps> = ({ soundEnabled }) => {
     <div className="flex gap-2 mt-3">
       <input
         className="field"
-        placeholder="Add a player"
+        placeholder="Add a name (optional)"
         value={playerDrafts[t.id] || ''}
         onChange={(e) => setPlayerDrafts((d) => ({ ...d, [t.id]: e.target.value }))}
         onKeyDown={(e) => e.key === 'Enter' && addPlayer(t.id)}
@@ -277,6 +312,15 @@ const PictionaryGame: React.FC<PictionaryGameProps> = ({ soundEnabled }) => {
             <h2 id="teams-h" className="panel-title !text-2xl">Teams</h2>
             <span className="hint">Every player gets one turn to draw</span>
           </div>
+          <div className="glass-card p-4 mb-4">
+            <PlayerCount
+              value={totalPlayers(teams)}
+              min={MIN_PLAYERS}
+              max={MAX_PLAYERS}
+              onChange={(n) => setTeams((ts) => withPlayerCount(ts, n))}
+              hint="Split evenly across teams. Double-click a name to rename."
+            />
+          </div>
           <div className="grid sm:grid-cols-2 gap-4">
             {teams.map((t) => (
               <div key={t.id} className="glass-card p-4">
@@ -297,7 +341,7 @@ const PictionaryGame: React.FC<PictionaryGameProps> = ({ soundEnabled }) => {
                 <div className="flex flex-wrap gap-1.5 mt-2 min-h-[34px]">
                   {t.players.map((p) => (
                     <span key={p.id} className="flex items-center gap-0.5 pl-3 pr-1 h-[34px] rounded-full font-semibold text-white" style={{ background: colorOf(p.id) }}>
-                      {p.name}
+                      <EditableName value={p.name} onRename={(name) => renamePlayer(p.id, name)} inputClassName="!w-32 !text-stone-900 dark:!text-stone-50" />
                       <button className="w-7 h-7 flex items-center justify-center rounded-full hover:bg-black/20" onClick={() => removePlayer(t.id, p.id)} aria-label={`Remove ${p.name}`}>
                         <X size={14} />
                       </button>
@@ -518,7 +562,7 @@ const PictionaryGame: React.FC<PictionaryGameProps> = ({ soundEnabled }) => {
                       return (
                         <li key={p.id} className="flex justify-between py-0.5">
                           <span className={`flex items-center gap-1.5 ${isDrawing ? 'font-bold' : 'font-medium'} ${hasDrawn ? 'opacity-60' : ''}`} style={{ color: colorOf(p.id) }}>
-                            {p.name}
+                            <EditableName value={p.name} onRename={(name) => renamePlayer(p.id, name)} />
                             {isDrawing && <Pencil size={13} aria-label="Drawing now" />}
                           </span>
                           <span className={`tabular-nums font-semibold ${scoreColor(p.score)}`}>{p.score}</span>
