@@ -5,30 +5,57 @@
     <link rel="icon" type="image/svg+xml" href="/wheel.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
     <meta name="theme-color" content="#23307a" />
-    <meta name="description" content="Baithak: free online party games for friends and family. Spin the wheel, spin the bottle, Pictionary with teams, timer and scoreboard, and a colour splash game. No sign-up, works on phones." />
-    <meta name="keywords" content="party games, spin the wheel, spin the bottle, pictionary scorekeeper, pictionary word generator, team game timer, truth or dare, random picker, online party games" />
+    <meta name="description" content="Baithak is a free party games site by Prince Bansal at games.princebansal.in: Imposter (find the imposter word game), Pictionary with teams and scoring, spin the bottle, spin the wheel, Combo, Color Splash and Fireworks. One phone, no sign-up." />
+    <meta name="keywords" content="Baithak, Baithak games, Baithak party games, games.princebansal.in, Prince Bansal games, imposter game, who is the imposter, party games, spin the bottle, spin the wheel, pictionary, online party games" />
+    <meta name="author" content="Prince Bansal" />
     <meta name="robots" content="index, follow, max-image-preview:large" />
     <link rel="canonical" href="https://games.princebansal.in/" />
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="Baithak" />
-    <meta property="og:title" content="Baithak – Free Online Party Games (Spin Wheel, Bottle, Pictionary)" />
-    <meta property="og:description" content="Spin the wheel, spin the bottle, and play Pictionary with teams, random words, timer and scoring. Free, no sign-up, mobile friendly." />
+    <meta property="og:title" content="Baithak – Free Party Games: Imposter, Pictionary, Spin the Bottle" />
+    <meta property="og:description" content="Seven party games for one phone and a room full of people. Free, no sign-up, works on phones." />
     <meta property="og:url" content="https://games.princebansal.in/" />
-    <meta name="twitter:card" content="summary" />
-    <meta name="twitter:title" content="Baithak – Free Online Party Games" />
-    <meta name="twitter:description" content="Spin the wheel, spin the bottle, and Pictionary with teams, timer and scoring." />
-    <title>Baithak – Free Online Party Games: Spin Wheel, Spin Bottle &amp; Pictionary</title>
+    <meta property="og:image" content="https://games.princebansal.in/og-image.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Baithak party games: pick a game for tonight" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Baithak – Free Party Games" />
+    <meta name="twitter:description" content="Imposter, Pictionary, spin the bottle, spin the wheel and more. One phone, no sign-up." />
+    <meta name="twitter:image" content="https://games.princebansal.in/og-image.png" />
+    <title>Baithak – Free Party Games: Imposter, Pictionary, Spin the Bottle &amp; Wheel</title>
     <script type="application/ld+json">
       {
         "@context": "https://schema.org",
-        "@type": "WebApplication",
-        "name": "Baithak",
-        "url": "https://games.princebansal.in/",
-        "description": "Free online party games: spin the wheel, spin the bottle, Pictionary scorekeeper with random words and timer, and a colour splash game.",
-        "applicationCategory": "GameApplication",
-        "operatingSystem": "Any",
-        "browserRequirements": "Requires JavaScript",
-        "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
+        "@graph": [
+          {
+            "@type": "WebSite",
+            "@id": "https://games.princebansal.in/#website",
+            "name": "Baithak",
+            "alternateName": ["Baithak Games", "Baithak Party Games", "games.princebansal.in"],
+            "url": "https://games.princebansal.in/",
+            "inLanguage": "en",
+            "publisher": { "@id": "https://princebansal.in/#person" }
+          },
+          {
+            "@type": "Person",
+            "@id": "https://princebansal.in/#person",
+            "name": "Prince Bansal",
+            "url": "https://princebansal.in/"
+          },
+          {
+            "@type": "WebApplication",
+            "name": "Baithak",
+            "url": "https://games.princebansal.in/",
+            "description": "Free party games for one phone: Imposter, Pictionary with teams and scoring, spin the bottle, spin the wheel, Combo, Color Splash and Fireworks.",
+            "applicationCategory": "GameApplication",
+            "operatingSystem": "Any",
+            "browserRequirements": "Requires JavaScript",
+            "isPartOf": { "@id": "https://games.princebansal.in/#website" },
+            "author": { "@id": "https://princebansal.in/#person" },
+            "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
+          }
+        ]
       }
     </script>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -38,8 +65,16 @@
   <body>
     <div id="root"></div>
     <noscript>
-      <h1>Baithak – Free Online Party Games</h1>
-      <p>Spin the wheel to pick a winner, spin the bottle for your group, play Pictionary with teams, random easy, medium and hard words, a round timer and automatic scoring, or try the colour splash game. Free, no sign-up, works on phones. Please enable JavaScript to play.</p>
+      <h1>Baithak – Free Party Games</h1>
+      <p>Baithak is a free party games site by <a href="https://princebansal.in/">Prince Bansal</a>. Seven games for one phone and a room full of people, no sign-up:</p>
+      <ul>
+        <li>Imposter: everyone gets a secret word except the imposters, who get a different one. Give clues, vote, find them.</li>
+        <li>Pictionary: teams, random easy, medium and hard words, a round timer and automatic scoring.</li>
+        <li>Spin the Bottle and Spin the Wheel: let them pick who goes next and what they do.</li>
+        <li>Combo: the bottle picks who, the wheel picks what.</li>
+        <li>Color Splash and Fireworks: swirl colours and light up the sky.</li>
+      </ul>
+      <p>Please enable JavaScript to play.</p>
     </noscript>
     <script type="module" src="/src/main.tsx"></script>
   </body>
