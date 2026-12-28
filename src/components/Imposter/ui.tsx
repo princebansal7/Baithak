@@ -87,9 +87,16 @@ export const Stepper: React.FC<{
   step?: number;
   format?: (n: number) => string;
   onChange: (n: number) => void;
-}> = ({ label, hint, value, min, max, step = 1, format, onChange }) => (
+  /** shown in a tile on the left, laid out to line up with the shared "How many players?" row */
+  icon?: React.ReactNode;
+}> = ({ label, hint, value, min, max, step = 1, format, onChange, icon }) => (
   <div className="flex items-center justify-between gap-3 py-2.5">
-    <span className="min-w-0">
+    {icon && (
+      <span className="w-10 h-10 rounded-xl bg-crimson-600 text-white flex items-center justify-center flex-shrink-0" aria-hidden>
+        {icon}
+      </span>
+    )}
+    <span className="flex-1 min-w-0">
       <span className="block font-semibold text-stone-800 dark:text-stone-100 leading-snug">{label}</span>
       {hint && <span className="block text-sm text-stone-500 dark:text-stone-400 leading-snug">{hint}</span>}
     </span>
@@ -97,7 +104,7 @@ export const Stepper: React.FC<{
       <button className="icon-btn !w-11 !h-11 bg-[var(--raised)]" onClick={() => onChange(Math.max(min, value - step))} disabled={value <= min} aria-label={`Fewer: ${label}`}>
         <Minus size={16} />
       </button>
-      <span className="min-w-[3.5rem] text-center font-display text-xl pt-1 tabular-nums text-stone-900 dark:text-stone-50" aria-live="polite">
+      <span className={`text-center font-display pt-1 tabular-nums text-stone-900 dark:text-stone-50 ${icon ? 'w-10 text-2xl' : 'min-w-[3.5rem] text-xl'}`} aria-live="polite">
         {format ? format(value) : value}
       </span>
       <button className="icon-btn !w-11 !h-11 bg-[var(--raised)]" onClick={() => onChange(Math.min(max, value + step))} disabled={value >= max} aria-label={`More: ${label}`}>
@@ -138,11 +145,6 @@ export const Avatar: React.FC<{ name: string; index: number; size?: number; mute
   </span>
 );
 
-export const fmtTime = (ms: number) => {
-  const s = Math.ceil(ms / 1000);
-  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
-};
-
 export interface ConfirmOptions {
   title: string;
   message?: string;
@@ -152,17 +154,19 @@ export interface ConfirmOptions {
   danger?: boolean;
   /** a notice with a single button */
   alertOnly?: boolean;
+  /** a second, quieter way to go ahead; picking it resolves to 'alt' */
+  altLabel?: string;
 }
-export type Ask = (o: ConfirmOptions) => Promise<boolean>;
+export type Ask = (o: ConfirmOptions) => Promise<boolean | 'alt'>;
 
 /**
  * The game's own confirm dialog, instead of the browser's prompt.
  * `const { ask, dialog } = useConfirm()`, render `dialog`, then `if (await ask({...})) …`.
  */
 export function useConfirm(): { ask: Ask; dialog: React.ReactNode } {
-  const [req, setReq] = useState<(ConfirmOptions & { resolve: (ok: boolean) => void }) | null>(null);
+  const [req, setReq] = useState<(ConfirmOptions & { resolve: (ok: boolean | 'alt') => void }) | null>(null);
   const ask = useCallback<Ask>((o) => new Promise((resolve) => setReq({ ...o, resolve })), []);
-  const close = useCallback((ok: boolean) => {
+  const close = useCallback((ok: boolean | 'alt') => {
     setReq((r) => {
       r?.resolve(ok);
       return null;
@@ -208,20 +212,25 @@ export function useConfirm(): { ask: Ask; dialog: React.ReactNode } {
                 {req.message && <p id="imp-confirm-msg" className="mt-1.5 text-stone-600 dark:text-stone-300 leading-snug">{req.message}</p>}
               </div>
             </div>
-            <div className="mt-5 flex gap-2.5">
+            <div className={`mt-5 flex gap-2.5 ${req.altLabel ? 'flex-col' : ''}`}>
               {!req.alertOnly && (
-                <button className="btn-secondary flex-1 !min-h-[52px]" onClick={() => close(false)} autoFocus>
+                <button className={`btn-secondary flex-1 !min-h-[52px] ${req.altLabel ? 'order-3' : ''}`} onClick={() => close(false)} autoFocus>
                   {req.cancelLabel ?? 'Cancel'}
                 </button>
               )}
               <button
-                className={`flex-1 !min-h-[52px] ${req.danger ? 'btn !bg-red-600 hover:!bg-red-700 text-white' : 'btn-primary'}`}
+                className={`flex-1 !min-h-[52px] ${req.altLabel ? 'order-1' : ''} ${req.danger ? 'btn !bg-red-600 hover:!bg-red-700 text-white' : 'btn-primary'}`}
                 style={req.danger ? { boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.25), 0 3px 0 #991b1b' } : undefined}
                 onClick={() => close(true)}
                 autoFocus={req.alertOnly}
               >
                 {req.confirmLabel}
               </button>
+              {req.altLabel && (
+                <button className="btn-ghost order-2 !min-h-[44px] text-red-600 dark:text-red-400" onClick={() => close('alt')}>
+                  {req.altLabel}
+                </button>
+              )}
             </div>
           </motion.div>
         </motion.div>

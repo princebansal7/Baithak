@@ -45,8 +45,6 @@ export interface Settings {
   difficulty: Difficulty | 'any';
   /** clue rounds before the game suggests a vote */
   clueRounds: number;
-  /** discussion timer per round in seconds, 0 = no timer */
-  timerSeconds: number;
   randomRevealOrder: boolean;
   showCategory: boolean;
   avoidRepeats: boolean;
@@ -65,7 +63,7 @@ export interface Settings {
   showVotes: boolean;
   /** imposters get one guess at the crew's word before the crew's win is confirmed */
   finalGuess: boolean;
-  /** imposters win if they survive this many votes, 0 = off */
+  /** voting rounds in a game: after this many votes, imposters not caught win. 0 = until caught */
   surviveVotes: number;
   scoring: boolean;
 }
@@ -116,14 +114,6 @@ export interface Tally {
   tie: boolean;
 }
 
-export interface TimerState {
-  durationMs: number;
-  /** set while running */
-  endsAt: number | null;
-  /** remaining time while paused */
-  remainingMs: number;
-}
-
 export type Phase =
   | 'pass'        // privacy screen: pass the device to the next player
   | 'reveal'      // that player's secret is on screen
@@ -161,7 +151,6 @@ export interface GameState {
   speakerOrder: string[];
   /** equals speakerOrder.length once everyone has given a clue */
   speakerIndex: number;
-  timer: TimerState;
   /** completed votes */
   voteNumber: number;
   voting: VotingState | null;

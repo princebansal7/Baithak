@@ -1,112 +1,25 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React from 'react';
 import { motion } from 'framer-motion';
-import { ChevronRight, Info, Mic, Pause, Play, RotateCcw, SkipForward, TimerOff, Vote, X } from 'lucide-react';
-import { activePlayers, GameAction, playerById, timerRemaining } from '../engine/engine';
+import { ChevronRight, Info, Mic, SkipForward, Vote, X } from 'lucide-react';
+import { activePlayers, GameAction, playerById } from '../engine/engine';
 import { GameState } from '../engine/types';
 import { modeName } from '../copy';
-import { Avatar, buzz, fmtTime } from '../ui';
+import { Avatar } from '../ui';
 
 interface Props {
   game: GameState;
   act: (a: GameAction) => void;
-  sound: { playTick: () => void; playTimeUp: () => void };
 }
 
-/** Re-renders while the timer runs. The time itself comes from the stored end time. */
-function useNow(active: boolean) {
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    if (!active) return;
-    const id = window.setInterval(() => setNow(Date.now()), 250);
-    const onVisible = () => setNow(Date.now());
-    document.addEventListener('visibilitychange', onVisible);
-    return () => {
-      window.clearInterval(id);
-      document.removeEventListener('visibilitychange', onVisible);
-    };
-  }, [active]);
-  return active ? now : Date.now();
-}
-
-/** Plays the last-five-seconds ticks and the buzzer, and stops the timer at zero. */
-function useTimerAlarm({ game, act, sound }: Props) {
-  const t = game.timer;
-  const running = t.endsAt !== null;
-  const now = useNow(running);
-  const left = timerRemaining(t, now);
-  const lastSecond = useRef<number | null>(null);
-  useEffect(() => {
-    if (!running) { lastSecond.current = null; return; }
-    const s = Math.ceil(left / 1000);
-    if (s !== lastSecond.current) {
-      if (s > 0 && s <= 5 && lastSecond.current !== null) sound.playTick();
-      lastSecond.current = s;
-    }
-    if (left <= 0) {
-      sound.playTimeUp();
-      buzz([200, 80, 200]);
-      act({ type: 'timer', op: 'end', now: Date.now() });
-    }
-  }, [left, running, sound, act]);
-}
-
-const TimerCard: React.FC<Props & { className?: string }> = ({ game, act, className = '' }) => {
-  const t = game.timer;
-  const now = useNow(t.endsAt !== null);
-  const left = timerRemaining(t, now);
-  const running = t.endsAt !== null;
-  const low = left <= 10000 && left > 0;
-
-  if (t.durationMs <= 0) return null;
-  const frac = left / t.durationMs;
-  const r = 52;
-  const c = 2 * Math.PI * r;
-  const finished = left <= 0;
-
-  return (
-    <div className={`glass-card p-5 flex-col items-center gap-4 ${className}`}>
-      <div className="relative w-40 h-40">
-        <svg viewBox="0 0 120 120" className="w-full h-full -rotate-90" aria-hidden>
-          <circle cx="60" cy="60" r={r} fill="none" stroke="var(--raised)" strokeWidth="9" />
-          <circle cx="60" cy="60" r={r} fill="none" strokeWidth="9" strokeLinecap="round"
-            stroke={low || finished ? '#dc2626' : '#f2a516'} strokeDasharray={c} strokeDashoffset={c * (1 - frac)}
-            style={{ transition: 'stroke-dashoffset 0.25s linear, stroke 0.2s' }} />
-        </svg>
-        <span role="timer" aria-label={`${Math.ceil(left / 1000)} seconds left`}
-          className={`absolute inset-0 flex flex-col items-center justify-center pt-2 font-display text-5xl tabular-nums ${low || finished ? 'text-red-600 dark:text-red-400' : 'text-stone-900 dark:text-stone-50'}`}>
-          {finished ? <span className="text-3xl">Time!</span> : fmtTime(left)}
-        </span>
-      </div>
-      <div className="flex gap-2 w-full">
-        {running ? (
-          <button className="btn-secondary flex-1" onClick={() => act({ type: 'timer', op: 'pause', now: Date.now() })}>
-            <Pause size={16} /> Pause
-          </button>
-        ) : (
-          <button className="btn-primary flex-1" onClick={() => act({ type: 'timer', op: 'start', now: Date.now() })}>
-            <Play size={16} fill="currentColor" /> {finished ? 'Restart' : t.remainingMs < t.durationMs ? 'Resume' : 'Start timer'}
-          </button>
-        )}
-        <button className="btn-secondary !px-3" onClick={() => act({ type: 'timer', op: 'reset', now: Date.now() })} aria-label="Reset timer" title="Reset">
-          <RotateCcw size={16} />
-        </button>
-        <button className="btn-secondary !px-3" onClick={() => act({ type: 'timer', op: 'end', now: Date.now() })} disabled={finished} aria-label="End timer now" title="End now">
-          <TimerOff size={16} />
-        </button>
-      </div>
-    </div>
-  );
-};
-
-export const Discussion: React.FC<Props & { onAbandon: () => void }> = ({ game, act, sound, onAbandon }) => {
-  useTimerAlarm({ game, act, sound });
+export const Discussion: React.FC<Props> = ({ game, act }) => {
   const order = game.speakerOrder.map((id) => playerById(game, id)!).filter(Boolean);
   const current = order[game.speakerIndex];
   const next = order[game.speakerIndex + 1];
   const allSpoke = game.speakerIndex >= order.length;
   const active = activePlayers(game);
   const impsLeft = game.settings.revealOnElimination ? active.filter((p) => p.role === 'imposter').length : null;
-  const readyToVote = allSpoke && game.roundInCycle >= game.settings.clueRounds;
+  // clueRounds is a maximum: once reached, the only way on is to vote
+  const moreClues = game.roundInCycle < game.settings.clueRounds;
   const seat = (id: string) => game.players.findIndex((p) => p.id === id);
   const showCategory = game.settings.mode !== 'mystery' && game.settings.showCategory && game.settings.wordSource !== 'custom';
 
@@ -124,9 +37,11 @@ export const Discussion: React.FC<Props & { onAbandon: () => void }> = ({ game, 
         <div className="glass-card p-5 sm:p-7">
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm font-semibold text-stone-500 dark:text-stone-400">
             <span className="text-crimson-600 dark:text-crimson-400 uppercase tracking-wider">
-              Round {game.roundInCycle}{game.settings.clueRounds > 1 ? ` of ${game.settings.clueRounds}` : ''}
+              Clue round {game.roundInCycle}{game.settings.clueRounds > 1 ? ` of ${game.settings.clueRounds}` : ''}
             </span>
-            {game.voteNumber > 0 && <span>· {game.voteNumber} vote{game.voteNumber > 1 ? 's' : ''} held</span>}
+            {game.settings.surviveVotes > 0
+              ? <span>· Vote {game.voteNumber + 1} of {game.settings.surviveVotes} next</span>
+              : game.voteNumber > 0 && <span>· {game.voteNumber} vote{game.voteNumber > 1 ? 's' : ''} held</span>}
             <span>· {modeName(game.settings.mode)}</span>
             {showCategory && <span>· {game.pair.category}</span>}
           </div>
@@ -143,7 +58,7 @@ export const Discussion: React.FC<Props & { onAbandon: () => void }> = ({ game, 
           ) : (
             <div className="mt-5">
               <div className="font-display text-3xl sm:text-4xl text-stone-900 dark:text-stone-50">Open discussion</div>
-              <p className="text-stone-600 dark:text-stone-300 mt-1">Everyone has given a clue. Question each other, defend your clue, then vote or go round again.</p>
+              <p className="text-stone-600 dark:text-stone-300 mt-1">Everyone has given a clue. Question each other and defend your clues, then vote.{moreClues && ' Not sure yet? Go round for more clues.'}</p>
             </div>
           )}
 
@@ -155,18 +70,25 @@ export const Discussion: React.FC<Props & { onAbandon: () => void }> = ({ game, 
                 {next ? <>Next: {next.name} <ChevronRight size={19} /></> : <>Done, open discussion <ChevronRight size={19} /></>}
               </button>
             )}
-            <button className={`${readyToVote ? 'btn-primary' : 'btn-secondary'} flex-1 !min-h-[56px] !text-lg`} onClick={() => act({ type: 'start-voting' })}>
+            <button className={`${allSpoke ? 'btn-primary' : 'btn-secondary'} flex-1 !min-h-[56px] !text-lg`} onClick={() => act({ type: 'start-voting' })}>
               <Vote size={19} /> Start voting
             </button>
-            {allSpoke && (
-              <button className={`${readyToVote ? 'btn-secondary' : 'btn-primary'} flex-1 !min-h-[56px] !text-lg`} onClick={() => act({ type: 'next-round' })}>
-                <SkipForward size={18} /> Another round
+            {allSpoke && moreClues && (
+              <button className="btn-secondary flex-1 !min-h-[56px] !text-lg" onClick={() => act({ type: 'next-round' })}>
+                <SkipForward size={18} /> Another clue round
               </button>
             )}
           </div>
+          {allSpoke && (
+            <p className="hint mt-3">
+              {moreClues
+                ? `Another clue round: everyone gives one more clue, in a new order. Up to ${game.settings.clueRounds} rounds before each vote.`
+                : game.settings.clueRounds > 1
+                  ? `That was the last of ${game.settings.clueRounds} clue rounds. Time to vote.`
+                  : 'One clue round before each vote (set in Rules). Time to vote.'}
+            </p>
+          )}
         </div>
-
-        <TimerCard game={game} act={act} sound={sound} className="flex lg:hidden" />
 
         <div className="glass-card p-5">
           <h3 className="panel-title !text-xl">Clue order</h3>
@@ -190,8 +112,6 @@ export const Discussion: React.FC<Props & { onAbandon: () => void }> = ({ game, 
       </div>
 
       <aside className="flex flex-col gap-4 lg:sticky lg:top-20">
-        <TimerCard game={game} act={act} sound={sound} className="hidden lg:flex" />
-
         <div className="glass-card p-5">
           <div className="grid grid-cols-2 gap-3 text-center">
             <div className="rounded-xl bg-[var(--raised)] py-3">
@@ -218,10 +138,6 @@ export const Discussion: React.FC<Props & { onAbandon: () => void }> = ({ game, 
             />
           </label>
         </div>
-
-        <button className="btn-ghost text-red-600 dark:text-red-400" onClick={onAbandon}>
-          <X size={16} /> End this game
-        </button>
       </aside>
     </div>
   );

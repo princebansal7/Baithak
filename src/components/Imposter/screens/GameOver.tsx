@@ -2,8 +2,9 @@ import React, { useEffect } from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
 import { Home, RotateCcw, Settings2, Trophy, Users, VenetianMask } from 'lucide-react';
 import { playerById } from '../engine/engine';
-import { pointsForGame } from '../engine/scoring';
-import { GameState } from '../engine/types';
+import { POINTS, pointsForGame, roundWinners, sortScorecard } from '../engine/scoring';
+import { GamePlayer, GameState } from '../engine/types';
+import { PointsRules, Scorecard } from './Points';
 import Confetti from '../../Confetti';
 import { Avatar, RoleBadge, Stage } from '../ui';
 
@@ -24,6 +25,8 @@ export const GameOver: React.FC<Props> = ({ game, onPlayAgain, onSettings, onHom
   const seat = (id: string) => game.players.findIndex((p) => p.id === id);
   const sorted = [...game.players].sort((a, b) => (a.role === b.role ? 0 : a.role === 'imposter' ? -1 : 1));
   const votes = game.history;
+  const status = (p: GamePlayer) => (p.eliminated ? `Out in vote ${p.outInVote}` : 'Made it to the end');
+  const rounds = roundWinners(game);
 
   useEffect(() => { playWin(); }, [playWin]);
 
@@ -55,26 +58,41 @@ export const GameOver: React.FC<Props> = ({ game, onPlayAgain, onSettings, onHom
       </motion.div>
 
       <div className="glass-card p-5 sm:p-6">
-        <h3 className="panel-title !text-xl">Who was who</h3>
-        <ul className="mt-3 flex flex-col divide-y divide-[var(--border-color)]">
-          {sorted.map((p) => {
-            const pts = points.find((x) => x.playerId === p.id);
-            return (
-              <li key={p.id} className="flex items-center gap-3 py-2.5">
-                <Avatar name={p.name} index={seat(p.id)} size={34} />
-                <span className="flex-1 min-w-0">
-                  <span className="block font-semibold text-stone-900 dark:text-stone-50 truncate">{p.name}</span>
-                  <span className="block text-sm text-stone-500 dark:text-stone-400">
-                    {p.eliminated ? `Out in vote ${p.outInVote}` : 'Made it to the end'}
-                    {pts && pts.reasons.length > 0 && ` · ${pts.reasons.join(', ')}`}
+        {game.settings.scoring ? (
+          <>
+            <div className="flex items-baseline justify-between gap-3">
+              <h3 className="panel-title !text-xl">Scorecard</h3>
+              <span className="text-sm text-stone-500 dark:text-stone-400">Added to the leaderboard</span>
+            </div>
+            <div className="mt-1">
+              <Scorecard rows={sortScorecard(game.players.map((p) => {
+                const pts = points.find((x) => x.playerId === p.id)!;
+                return { key: p.id, name: p.name, role: p.role, points: pts.points, items: pts.items, seat: seat(p.id), note: status(p) };
+              }))} />
+            </div>
+            <details className="mt-3 rounded-xl bg-[var(--raised)] px-4 py-3">
+              <summary className="cursor-pointer font-semibold text-stone-800 dark:text-stone-100">How points work</summary>
+              <div className="mt-2"><PointsRules /></div>
+            </details>
+          </>
+        ) : (
+          <>
+            <h3 className="panel-title !text-xl">Who was who</h3>
+            <p className="hint mt-1">Keep score was off for this game, so it wasn't added to the leaderboard.</p>
+            <ul className="mt-3 flex flex-col divide-y divide-[var(--border-color)]">
+              {sorted.map((p) => (
+                <li key={p.id} className="flex items-center gap-3 py-2.5">
+                  <Avatar name={p.name} index={seat(p.id)} size={34} />
+                  <span className="flex-1 min-w-0">
+                    <span className="block font-semibold text-stone-900 dark:text-stone-50 truncate">{p.name}</span>
+                    <span className="block text-sm text-stone-500 dark:text-stone-400">{status(p)}</span>
                   </span>
-                </span>
-                <RoleBadge role={p.role} />
-                {pts && <span className="w-10 text-right font-display text-xl tabular-nums text-stone-900 dark:text-stone-50">+{pts.points}</span>}
-              </li>
-            );
-          })}
-        </ul>
+                  <RoleBadge role={p.role} />
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
       </div>
 
       {votes.length > 0 && (
@@ -83,9 +101,19 @@ export const GameOver: React.FC<Props> = ({ game, onPlayAgain, onSettings, onHom
           <ol className="mt-3 flex flex-col gap-3">
             {votes.map((r, i) => (
               <li key={i} className="rounded-xl bg-[var(--raised)] p-3">
-                <div className="font-semibold text-stone-900 dark:text-stone-50">
-                  Vote {r.vote}{r.revote ? ' (revote)' : ''}:{' '}
-                  {r.outcome === 'eliminated' ? `${name(r.eliminatedId)} out` : r.outcome === 'revote' ? 'tie, so a revote' : r.outcome === 'discuss' ? 'tie, so another round' : 'nobody out'}
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-1 font-semibold text-stone-900 dark:text-stone-50">
+                  <span className="flex-1 min-w-0">
+                    Vote {r.vote}{r.revote ? ' (revote)' : ''}:{' '}
+                    {r.outcome === 'eliminated' ? `${name(r.eliminatedId)} out` : r.outcome === 'revote' ? 'tie, so a revote' : r.outcome === 'discuss' ? 'tie, so another round' : 'nobody out'}
+                  </span>
+                  {game.settings.scoring && (r.outcome === 'eliminated' || r.outcome === 'no-elimination') && (() => {
+                    const crew = rounds.find((x) => x.vote === r.vote)?.winner === 'crew';
+                    return (
+                      <span className={`text-xs font-bold uppercase tracking-wide rounded-full px-2.5 py-1 text-white ${crew ? 'bg-mor-600' : 'bg-crimson-600'}`}>
+                        {crew ? `Crew +${POINTS.crewRound} each` : `Imposters +${POINTS.imposterRound} each`}
+                      </span>
+                    );
+                  })()}
                 </div>
                 {game.settings.showVotes && r.ballots.length > 0 && (
                   <div className="text-sm text-stone-600 dark:text-stone-300 mt-1">

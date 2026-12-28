@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
 import { Check, Eye, Gavel, UserX, Vote as VoteIcon, VenetianMask, Users, ArrowRight } from 'lucide-react';
-import { activePlayers, currentVoter, GameAction, playerById } from '../engine/engine';
+import { activePlayers, checkWinner, currentVoter, GameAction, playerById } from '../engine/engine';
+import { POINTS } from '../engine/scoring';
 import { GameState, TieRule } from '../engine/types';
 import { TIE_RULES } from '../copy';
 import { Ask, Avatar, RoleBadge, Stage, buzz } from '../ui';
@@ -302,6 +303,14 @@ export const Elimination: React.FC<Props> = ({ game, act, sound }) => {
                 {imp ? 'They were an imposter!' : 'They were crew.'}
               </div>
               <RoleBadge role={p.role} size="md" />
+              {game.settings.scoring && (
+                <div className={`mt-2 rounded-full px-4 py-1.5 font-semibold ${imp ? 'bg-mor-600/25 text-mor-400' : 'bg-crimson-600/30 text-crimson-100'}`}>
+                  {imp ? `Round to the crew: +${POINTS.crewRound} each` : `Round to the imposters: +${POINTS.imposterRound} each`}
+                </div>
+              )}
+              {game.settings.scoring && (
+                <p className="text-sm text-stone-400 max-w-xs">Everyone's points are shown at the end, so they can't give the imposters away.</p>
+              )}
             </motion.div>
           ) : (
             <button className="btn-secondary mt-3 !min-h-[56px] !px-6 !text-lg" onClick={() => setRevealed(true)}>
@@ -316,7 +325,7 @@ export const Elimination: React.FC<Props> = ({ game, act, sound }) => {
       <div className="w-full max-w-sm flex flex-col gap-2">
         <p className="text-stone-400 text-sm">{left.length} players still in</p>
         <button className="btn-primary w-full !min-h-[60px] !text-lg" disabled={show && !revealed} onClick={() => act({ type: 'continue' })}>
-          Continue <ArrowRight size={18} />
+          {checkWinner(game) ? 'See who won' : 'Continue'} <ArrowRight size={18} />
         </button>
       </div>
     </Stage>

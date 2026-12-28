@@ -22,6 +22,14 @@ const Progress: React.FC<{ done: number; total: number }> = ({ done, total }) =>
   </div>
 );
 
+/** A small label over a big value: the category or hint a player plays from. */
+const Clue: React.FC<{ label: string; value: string; size: 'md' | 'lg' }> = ({ label, value, size }) => (
+  <div className="flex flex-col items-center max-w-full">
+    <span className="text-xs font-semibold uppercase tracking-[0.16em] text-stone-400">{label}</span>
+    <span className={`font-display leading-tight text-mustard-400 break-words max-w-full ${size === 'lg' ? 'text-4xl sm:text-5xl' : 'text-2xl sm:text-3xl'}`}>{value}</span>
+  </div>
+);
+
 /** Pass → reveal → next player's name. Only one player's secret can ever be on screen. */
 export const Reveal: React.FC<Props> = ({ game, act }) => {
   const reduce = useReducedMotion();
@@ -73,31 +81,33 @@ export const Reveal: React.FC<Props> = ({ game, act }) => {
           >
             {card.role && (
               <div className="flex flex-col items-center gap-1">
-                {imp ? <VenetianMask size={40} className="text-crimson-300" /> : <Users size={34} className="text-mor-400" />}
-                <div className={`font-display text-2xl tracking-wide ${imp ? 'text-crimson-200' : 'text-mor-400'}`}>
+                {imp ? <VenetianMask size={44} className="text-crimson-300" /> : <Users size={36} className="text-mor-400" />}
+                <div className={`font-display text-3xl sm:text-4xl leading-tight ${imp ? 'text-crimson-200' : 'text-mor-400'}`}>
                   {imp ? 'You are an IMPOSTER' : 'You are crew'}
                 </div>
-                <div className="text-sm text-stone-300">{imp ? 'Blend in. Avoid getting caught.' : 'Find the imposters.'}</div>
+                <div className="text-sm text-stone-400">{imp ? 'Blend in. Avoid getting caught.' : 'Find the imposters.'}</div>
               </div>
-            )}
-
-            {card.category && (
-              <div className="text-sm font-semibold uppercase tracking-[0.14em] text-mustard-400">{card.category}</div>
             )}
 
             {card.word ? (
-              <div className="font-display text-[2.6rem] sm:text-5xl leading-tight text-white break-words max-w-full">{card.word}</div>
+              <>
+                {card.category && <Clue label="Category" value={card.category} size="md" />}
+                <div className="font-display text-[2.8rem] sm:text-6xl leading-tight text-white break-words max-w-full">{card.word}</div>
+              </>
             ) : (
-              <div className="py-1">
-                <div className="font-display text-3xl text-white">You have no word</div>
-                <div className="text-stone-300 mt-1">Listen to the clues, work out the word, and blend in.</div>
-              </div>
+              <>
+                <div className="font-display text-2xl text-white">You have no word</div>
+                {/* with no word, the category or hint is all they have, so it's the biggest thing here */}
+                {card.category && <Clue label="Category" value={card.category} size="lg" />}
+                {!card.category && !card.hint && <div className="text-sm text-stone-400">Listen to the clues, work out the word, and blend in.</div>}
+              </>
             )}
 
-            {card.hint && <div className="text-stone-300 text-[0.95rem]">Hint: {card.hint}</div>}
+            {card.hint && <Clue label="Hint" value={card.hint} size={card.word ? 'md' : 'lg'} />}
             {card.teammates.length > 0 && (
-              <div className="text-[0.95rem] text-crimson-200">
-                Fellow imposter{card.teammates.length > 1 ? 's' : ''}: <b className="text-white">{card.teammates.join(', ')}</b>
+              <div className="flex flex-col items-center">
+                <span className="text-xs font-semibold uppercase tracking-[0.16em] text-crimson-200/80">Fellow imposter{card.teammates.length > 1 ? 's' : ''}</span>
+                <b className="text-xl text-white">{card.teammates.join(', ')}</b>
               </div>
             )}
           </motion.div>

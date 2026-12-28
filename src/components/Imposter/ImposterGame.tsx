@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Home as HomeIcon } from 'lucide-react';
+import { Flag, Home as HomeIcon } from 'lucide-react';
 import { useLocalStorage } from '../../hooks/useLocalStorage';
 import { useSound } from '../../hooks/useSound';
 import { createGame, GameAction, reduce } from './engine/engine';
@@ -40,11 +40,8 @@ function cleanRoster(r: RosterState): RosterState {
 }
 
 const ImposterGame: React.FC<{ soundEnabled: boolean }> = ({ soundEnabled }) => {
-  const { playTick, playTimeUp, playStart, playWin, playWrong, playCorrect } = useSound(soundEnabled);
-  const sound = useMemo(
-    () => ({ playTick, playTimeUp, playStart, playWin, playWrong, playCorrect }),
-    [playTick, playTimeUp, playStart, playWin, playWrong, playCorrect]
-  );
+  const { playStart, playWin, playWrong, playCorrect } = useSound(soundEnabled);
+  const sound = useMemo(() => ({ playStart, playWin, playWrong, playCorrect }), [playStart, playWin, playWrong, playCorrect]);
 
   const [rawRoster, setRawRoster] = useLocalStorage<RosterState>(STORAGE.roster, defaultRoster());
   const roster = useMemo(() => cleanRoster(rawRoster), [rawRoster]);
@@ -127,17 +124,41 @@ const ImposterGame: React.FC<{ soundEnabled: boolean }> = ({ soundEnabled }) => 
       title: 'Start a new game?', message: 'The game in progress will end. Nobody wins and nothing is scored.',
       confirmLabel: 'End it and start new', cancelLabel: 'Keep playing', danger: true,
     }))) return;
+    // a fresh start can also mean a fresh leaderboard; "Play again" never asks
+    if (board.games > 0) {
+      const keep = await ask({
+        title: 'Keep the old scores?',
+        message: `The leaderboard has ${board.games} game${board.games === 1 ? '' : 's'} from before. Keep adding to them, or clear them for a fresh start?`,
+        confirmLabel: 'Keep the scores',
+        altLabel: 'Clear old scores',
+        cancelLabel: 'Back',
+      });
+      if (!keep) return;
+      if (keep === 'alt') setBoard(EMPTY_BOARD);
+    }
     setGame(null);
     go('setup');
   };
 
-  const abandon = async () => {
-    if (!(await ask({
-      title: 'End this game?', message: 'Nobody wins, nothing is scored, and the words stay secret.',
-      confirmLabel: 'End game', cancelLabel: 'Keep playing', danger: true,
-    }))) return;
-    setGame(null);
-    go('home');
+  /** End now and settle it (points so far count), or throw the game away. */
+  const endGame = async () => {
+    if (!game) return;
+    const scoring = game.settings.scoring;
+    const choice = await ask({
+      title: 'End this game?',
+      message: scoring
+        ? 'End it here and the points so far count. Imposters who haven\'t been caught win, and the words are shown.'
+        : 'End it here. Imposters who haven\'t been caught win, and the words are shown.',
+      confirmLabel: scoring ? 'End and count points' : 'End and show results',
+      altLabel: 'End without points',
+      cancelLabel: 'Keep playing',
+    });
+    if (choice === 'alt') {
+      setGame(null);
+      go('home');
+    } else if (choice) {
+      act({ type: 'end' });
+    }
   };
 
   const saveDraft = (): string | null => {
@@ -154,8 +175,10 @@ const ImposterGame: React.FC<{ soundEnabled: boolean }> = ({ soundEnabled }) => 
   if (view === 'howto') body = <HowTo onBack={() => go('home')} />;
   else if (view === 'leaderboard') body = <Leaderboard
       board={board}
+      inProgress={!!game && game.phase !== 'over'}
+      scoringOff={!settings.scoring}
       onReset={async () => {
-        if (await ask({ title: 'Reset the leaderboard?', message: 'Every score and win is wiped. This cannot be undone.', confirmLabel: 'Reset scores', danger: true })) setBoard(EMPTY_BOARD);
+        if (await ask({ title: 'Reset the leaderboard?', message: 'Every score, win and past game is wiped. This cannot be undone.', confirmLabel: 'Reset scores', danger: true })) setBoard(EMPTY_BOARD);
       }}
       onBack={() => go(returnTo)}
     />;
@@ -175,7 +198,7 @@ const ImposterGame: React.FC<{ soundEnabled: boolean }> = ({ soundEnabled }) => 
       case 'pass': case 'reveal': case 'handoff':
         body = <div className={narrow}><Reveal game={game} act={act} /></div>; break;
       case 'discussion':
-        body = <Discussion game={game} act={act} sound={sound} onAbandon={abandon} />; break;
+        body = <Discussion game={game} act={act} />; break;
       case 'voting':
         body = <div className={privateVote ? narrow : ''}><Voting game={game} act={act} sound={sound} /></div>; break;
       case 'results':
@@ -208,12 +231,17 @@ const ImposterGame: React.FC<{ soundEnabled: boolean }> = ({ soundEnabled }) => 
         <div className="flex items-center justify-between gap-3 mb-4 sm:mb-5">
           <button className="flex items-center gap-2 rounded-lg" onClick={() => go('home')} aria-label="Imposter home">
             <MaskLogo size={34} />
-            <span className="font-display text-2xl tracking-[0.06em] pt-1 text-stone-900 dark:text-stone-50">IMPOSTER</span>
+            <span className="font-display text-xl sm:text-2xl tracking-[0.06em] pt-1 text-stone-900 dark:text-stone-50">IMPOSTER</span>
           </button>
           {view === 'game' && game && game.phase !== 'over' && (
-            <button className="btn-ghost !min-h-[40px] !px-3 !text-sm" onClick={() => go('home')} title="The game is saved. Resume it from the Imposter home screen.">
-              <HomeIcon size={15} /> Leave for now
-            </button>
+            <div className="flex items-center gap-0.5 sm:gap-1 whitespace-nowrap">
+              <button className="btn-ghost !min-h-[40px] !px-2 sm:!px-2.5 !text-sm" onClick={() => go('home')} title="The game is saved. Resume it from the Imposter home screen.">
+                <HomeIcon size={15} /> <span className="hidden sm:inline">Leave for now</span><span className="sm:hidden">Leave</span>
+              </button>
+              <button className="btn-ghost !min-h-[40px] !px-2 sm:!px-2.5 !text-sm text-red-600 dark:text-red-400" onClick={endGame}>
+                <Flag size={15} /> End game
+              </button>
+            </div>
           )}
         </div>
       )}

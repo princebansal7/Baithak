@@ -9,7 +9,6 @@ const RECENT_LIMIT = 600;
 export interface CategoryInfo {
   id: string;
   name: string;
-  emoji: string;
   count: number;
 }
 
@@ -31,8 +30,8 @@ export function buildPairs(raw: readonly RawCategory[]): WordPair[] {
 export const DECK: WordPair[] = buildPairs(RAW_CATEGORIES);
 
 export function categoryList(pool: WordPair[]): CategoryInfo[] {
-  const out: CategoryInfo[] = RAW_CATEGORIES.map((c) => ({ id: c.id, name: c.name, emoji: c.emoji, count: 0 }));
-  const custom: CategoryInfo = { id: CUSTOM_CATEGORY_ID, name: 'My words', emoji: '✍️', count: 0 };
+  const out: CategoryInfo[] = RAW_CATEGORIES.map((c) => ({ id: c.id, name: c.name, count: 0 }));
+  const custom: CategoryInfo = { id: CUSTOM_CATEGORY_ID, name: 'My words', count: 0 };
   for (const p of pool) {
     const c = out.find((x) => x.id === p.categoryId) ?? (p.categoryId === CUSTOM_CATEGORY_ID ? custom : null);
     if (c) c.count++;

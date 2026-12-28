@@ -12,7 +12,6 @@ export const DEFAULT_SETTINGS: Settings = {
   categoryIds: ['random-mix'],
   difficulty: 'any',
   clueRounds: 1,
-  timerSeconds: 60,
   randomRevealOrder: true,
   showCategory: true,
   avoidRepeats: true,
@@ -58,7 +57,7 @@ export function validateName(name: string, roster: RosterPlayer[], exceptId?: st
 }
 
 /**
- * Splits "Asha, Ben, Chetan" (commas or new lines) into names that can be added.
+ * Splits "Mona, Radhika, Shraddha" (commas or new lines) into names that can be added.
  * Skips blanks silently, and reports duplicates and names that don't fit.
  */
 export function parseNames(input: string, roster: RosterPlayer[]): { names: string[]; skipped: string[] } {

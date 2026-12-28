@@ -1,14 +1,14 @@
 import React from 'react';
 import { ArrowLeft, EyeOff, MessageCircle, Smartphone, Vote, Trophy, ShieldAlert } from 'lucide-react';
 import { MODES } from '../copy';
-import { POINTS } from '../engine/scoring';
+import { PointsRules } from './Points';
 
 const STEPS = [
   { icon: Smartphone, title: 'Pass the phone', body: 'Each player takes the phone alone, taps to see their secret word, then hides it and passes it on.' },
   { icon: EyeOff, title: 'Two words, one category', body: 'The crew all get the same word. The imposters all get a different but related word, like Cucumber and Zucchini.' },
   { icon: MessageCircle, title: 'Give one clue each', body: 'Go round the circle. Say one short clue about your word without saying it. Too vague looks suspicious; too exact helps the imposters.' },
   { icon: Vote, title: 'Vote someone out', body: 'Talk it over, then vote: either the group decides out loud, or everyone votes privately on the phone.' },
-  { icon: Trophy, title: 'Win', body: 'The crew wins when every imposter is out. The imposters win when they equal the crew in number (or survive the set number of votes).' },
+  { icon: Trophy, title: 'Win', body: "The crew wins when every imposter is out. The imposters win when they equal the crew in number, or when they aren't all caught by the last voting round (if you set a number of rounds)." },
 ];
 
 export const HowTo: React.FC<{ onBack: () => void }> = ({ onBack }) => (
@@ -60,13 +60,8 @@ export const HowTo: React.FC<{ onBack: () => void }> = ({ onBack }) => (
 
     <div className="glass-card p-5 sm:p-7">
       <h2 className="panel-title !text-2xl">Points</h2>
-      <ul className="mt-3 text-stone-600 dark:text-stone-300 flex flex-col gap-1.5">
-        <li><b className="text-stone-900 dark:text-stone-50">+{POINTS.win}</b> for everyone on the winning team, out or not</li>
-        <li><b className="text-stone-900 dark:text-stone-50">+{POINTS.survive}</b> for an imposter still in the game at the end</li>
-        <li><b className="text-stone-900 dark:text-stone-50">+{POINTS.spotted}</b> each time a crew member's private vote lands on an imposter</li>
-        <li><b className="text-stone-900 dark:text-stone-50">+{POINTS.guess}</b> for each imposter when their last-chance guess at the crew's word is right</li>
-      </ul>
-      <p className="hint mt-3">Scores are kept in this browser only. Clearing site data resets them.</p>
+      <div className="mt-3"><PointsRules /></div>
+      <p className="hint mt-2">Scores are kept in this browser only.</p>
     </div>
 
     <div className="glass-card p-5 sm:p-7 flex gap-4">

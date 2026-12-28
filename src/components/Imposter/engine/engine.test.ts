@@ -5,10 +5,10 @@ import {
 } from './setup';
 import {
   activePlayers, ballotError, checkWinner, createGame, currentRevealer, currentVoter, GameAction, reduce, secretFor,
-  tally, timerRemaining, timerStep, freshTimer, wordFor,
+  tally, wordFor,
 } from './engine';
 import { DECK, categoryList, importCustomPairs, poolFor, RANDOM_MIX, selectPair, validateCustomPair, makeCustomPair } from './words';
-import { applyGame, EMPTY_BOARD, pointsForGame } from './scoring';
+import { applyGame, EMPTY_BOARD, HISTORY_LIMIT, POINTS, pointsForGame } from './scoring';
 import { normalizeSettings, restoreGame, restoreScores } from './persistence';
 import { GameState, RosterPlayer, Settings, WordPair } from './types';
 
@@ -138,6 +138,45 @@ describe('player and imposter validation', () => {
 /* ─── Dealing ──────────────────────────────────────────────────────────────── */
 
 describe('role and word assignment', () => {
+  it('gives every player the same chance of being the imposter', () => {
+    const rng = seededRandom(99);
+    const hits: Record<string, number> = {};
+    const runs = 6000;
+    for (let i = 0; i < runs; i++) {
+      const g = createGame({ roster: roster(6), hostId: 'p1', hostPlays: true, settings: settings({ autoImposters: false, imposters: 1, categoryIds: ['vegetables'], avoidRepeats: false }), pool: POOL, recent: [], custom: null, rng }).game;
+      const imp = g.players.find((p) => p.role === 'imposter')!.id;
+      hits[imp] = (hits[imp] ?? 0) + 1;
+    }
+    expect(Object.keys(hits)).toHaveLength(6);
+    for (const n of Object.values(hits)) expect(Math.abs(n - runs / 6)).toBeLessThan(runs / 6 * 0.12);
+  });
+
+  it('works for every imposter count the host can pick, 3 to 20 players', () => {
+    for (let n = 3; n <= 20; n++) {
+      for (let k = 1; k <= maxImposters(n); k++) {
+        let g = revealAll(deal(n, { autoImposters: false, imposters: k, votingMethod: 'group' }, n * 31 + k));
+        const imps = g.players.filter((p) => p.role === 'imposter');
+        expect(imps).toHaveLength(k);
+        expect(g.settings.imposters).toBe(k);
+        expect(k).toBeLessThan(n - k); // imposters always start outnumbered
+        expect(checkWinner(g)).toBeNull(); // nobody has won before the first clue
+        // catching every imposter is a crew win
+        let caught = g;
+        for (const p of imps) {
+          caught = run(caught, [{ type: 'start-voting' }, { type: 'group-eliminate', targetId: p.id }, { type: 'continue' }]);
+        }
+        expect(caught).toMatchObject({ phase: 'over', winner: 'crew' });
+        // voting out crew until the imposters draw level is an imposter win
+        for (const p of g.players.filter((x) => x.role === 'crew')) {
+          if (g.phase !== 'discussion') break;
+          g = run(g, [{ type: 'start-voting' }, { type: 'group-eliminate', targetId: p.id }, { type: 'continue' }]);
+        }
+        expect(g).toMatchObject({ phase: 'over', winner: 'imposter' });
+        expect(activePlayers(g).length).toBe(2 * k);
+      }
+    }
+  });
+
   it('assigns exactly the configured number of imposters', () => {
     for (let seed = 1; seed <= 50; seed++) {
       const g = deal(8, { autoImposters: false, imposters: 2 }, seed);
@@ -206,7 +245,7 @@ describe('role and word assignment', () => {
   });
 
   it('keeps roles and words fixed for the whole game', () => {
-    let g = deal(8, { votingMethod: 'group' });
+    let g = deal(8, { votingMethod: 'group', clueRounds: 2 });
     const before = JSON.stringify({ roles: g.players.map((p) => [p.id, p.role]), pair: g.pair });
     g = revealAll(g);
     g = run(g, [{ type: 'next-speaker' }, { type: 'next-round' }, { type: 'start-voting' }]);
@@ -308,15 +347,36 @@ describe('private reveal', () => {
   });
 });
 
-/* ─── Discussion and timer ─────────────────────────────────────────────────── */
+/* ─── Discussion ───────────────────────────────────────────────────────────── */
 
 describe('discussion', () => {
-  it('starts from a random player and keeps seat order', () => {
-    const g = revealAll(deal(6));
+  it('shuffles the clue order afresh every round, not just from a new starting seat', () => {
+    const rng = seededRandom(11);
+    let g = revealAll(deal(8, { clueRounds: 13 }));
     const seats = g.players.map((p) => p.id);
-    const start = seats.indexOf(g.speakerOrder[0]);
-    expect(g.speakerOrder).toEqual([...seats.slice(start), ...seats.slice(0, start)]);
-    expect(g.round).toBe(1);
+    const rotations = new Set(seats.map((_, i) => [...seats.slice(i), ...seats.slice(0, i)].join()));
+    const orders: string[] = [];
+    for (let i = 0; i < 12; i++) {
+      expect([...g.speakerOrder].sort()).toEqual([...seats].sort());
+      orders.push(g.speakerOrder.join());
+      g = run(g, [{ type: 'next-round' }], rng);
+    }
+    expect(new Set(orders).size).toBeGreaterThan(6);
+    expect(orders.some((o) => !rotations.has(o))).toBe(true);
+    expect(g.round).toBe(13);
+  });
+
+  it('allows extra clue rounds only up to the set number, counting again after each vote', () => {
+    let g = revealAll(deal(8, { votingMethod: 'group', clueRounds: 2 }));
+    expect(g.roundInCycle).toBe(1);
+    g = run(g, [{ type: 'next-round' }]);
+    expect(g.roundInCycle).toBe(2);
+    expect(reduce(g, { type: 'next-round' })).toBe(g); // the cap
+    g = run(g, [{ type: 'start-voting' }, { type: 'group-eliminate', targetId: null }]);
+    expect(g.phase).toBe('discussion');
+    expect(g.roundInCycle).toBe(1);
+    expect(run(g, [{ type: 'next-round' }]).roundInCycle).toBe(2);
+    expect(reduce(revealAll(deal(5)), { type: 'next-round' }).roundInCycle).toBe(1); // 1 clue round = no extras
   });
 
   it('skips eliminated players unless they may still give clues', () => {
@@ -328,26 +388,28 @@ describe('discussion', () => {
     h = run(h, [{ type: 'start-voting' }, { type: 'group-eliminate', targetId: target }, { type: 'continue' }]);
     expect(h.speakerOrder).toContain(target);
   });
-
-  it('counts down from an absolute end time, pauses, resumes and never goes negative', () => {
-    let t = freshTimer(60);
-    t = timerStep(t, 'start', 0);
-    expect(timerRemaining(t, 15000)).toBe(45000);
-    t = timerStep(t, 'pause', 15000);
-    expect(timerRemaining(t, 999999)).toBe(45000); // paused time doesn't move
-    t = timerStep(t, 'start', 100000);
-    expect(timerRemaining(t, 130000)).toBe(15000);
-    expect(timerRemaining(t, 500000)).toBe(0);
-    expect(timerRemaining(timerStep(t, 'reset', 0), 0)).toBe(60000);
-    expect(timerRemaining(timerStep(t, 'end', 0), 0)).toBe(0);
-    // a finished timer restarts from the full duration
-    expect(timerRemaining(timerStep(timerStep(t, 'end', 0), 'start', 0), 0)).toBe(60000);
-  });
 });
 
 /* ─── Voting ───────────────────────────────────────────────────────────────── */
 
 describe('voting', () => {
+  it('shuffles who votes when and the order on the ballot', () => {
+    const seats = deal(8).players.map((p) => p.id);
+    const voterOrders = new Set<string>();
+    const ballotOrders = new Set<string>();
+    const rng = seededRandom(5);
+    for (let seed = 1; seed <= 10; seed++) {
+      const v = run(revealAll(deal(8, { votingMethod: 'private' }, seed)), [{ type: 'start-voting' }], rng).voting!;
+      expect([...v.voters].sort()).toEqual([...seats].sort());
+      expect([...v.candidates].sort()).toEqual([...seats].sort());
+      voterOrders.add(v.voters.join());
+      ballotOrders.add(v.candidates.join());
+    }
+    expect(voterOrders.size).toBeGreaterThan(5);
+    expect(ballotOrders.size).toBeGreaterThan(5);
+    expect(voterOrders.has(seats.join())).toBe(false);
+  });
+
   const ready = (over: Partial<Settings> = {}) => run(revealAll(deal(8, { votingMethod: 'private', autoImposters: false, imposters: 2, ...over })), [{ type: 'start-voting' }]);
 
   it("rejects self votes, double votes, and votes for players who aren't up", () => {
@@ -376,10 +438,16 @@ describe('voting', () => {
     expect(tally([{ targetId: 'a' }, { targetId: 'b' }], ['a', 'b', 'c']).tie).toBe(true);
   });
 
+  /** a and b vote for each other and everyone else splits evenly, so it's a tie */
+  const splitBetween = (g: GameState, a: string, b: string) => {
+    const others = g.players.map((p) => p.id).filter((id) => id !== a && id !== b);
+    return (voter: string) => (voter === a ? b : voter === b ? a : [a, b][others.indexOf(voter) % 2]);
+  };
+
   it('revotes among the tied players only', () => {
     let g = ready();
     const [a, b] = g.voting!.candidates;
-    g = privateVote(g, (voter) => (voter === a ? b : voter === b ? a : [a, b][Number(voter.slice(1)) % 2]));
+    g = privateVote(g, splitBetween(g, a, b));
     expect(g.phase).toBe('results');
     expect(g.results!.tie).toBe(true);
     expect(reduce(g, { type: 'resolve' })).toBe(g); // a tie needs an explicit rule
@@ -392,7 +460,7 @@ describe('voting', () => {
   it('supports the other tie rules', () => {
     let g = ready();
     const [a, b] = g.voting!.candidates;
-    g = privateVote(g, (voter) => (voter === a ? b : voter === b ? a : [a, b][Number(voter.slice(1)) % 2]));
+    g = privateVote(g, splitBetween(g, a, b));
     expect(run(g, [{ type: 'resolve', rule: 'discuss' }]).phase).toBe('discussion');
     const none = run(g, [{ type: 'resolve', rule: 'none' }]);
     expect(none.phase).toBe('discussion');
@@ -458,6 +526,36 @@ describe('win conditions', () => {
     expect(g).toMatchObject({ phase: 'over', winner: 'imposter' });
   });
 
+  it('can end after a single vote: imposters not all caught by then win', () => {
+    const g = groupGame({ surviveVotes: 1 });
+    const [impA] = g.players.filter((p) => p.role === 'imposter');
+    const done = run(g, [{ type: 'start-voting' }, { type: 'group-eliminate', targetId: impA.id }, { type: 'continue' }]);
+    expect(done).toMatchObject({ phase: 'over', winner: 'imposter', voteNumber: 1 });
+    // one imposter, caught in the only vote: the crew wins
+    const solo = revealAll(deal(6, { votingMethod: 'group', autoImposters: false, imposters: 1, surviveVotes: 1 }));
+    const imp = solo.players.find((p) => p.role === 'imposter')!;
+    expect(run(solo, [{ type: 'start-voting' }, { type: 'group-eliminate', targetId: imp.id }, { type: 'continue' }])).toMatchObject({ phase: 'over', winner: 'crew' });
+  });
+
+  it('the host can end the game at any point; imposters not caught win', () => {
+    const g = groupGame();
+    expect(run(g, [{ type: 'end' }])).toMatchObject({ phase: 'over', winner: 'imposter' });
+    // mid-vote: the unfinished vote is dropped
+    const mid = run(g, [{ type: 'start-voting' }, { type: 'end' }]);
+    expect(mid).toMatchObject({ phase: 'over', winner: 'imposter', voteNumber: 0, voting: null });
+    // right after the last imposter is voted out, ending gives the crew the win
+    let h = g;
+    for (const p of g.players.filter((x) => x.role === 'imposter')) {
+      h = run(h, [{ type: 'start-voting' }, { type: 'group-eliminate', targetId: p.id }]);
+      if (h.phase === 'elimination' && h.players.some((x) => x.role === 'imposter' && !x.eliminated)) h = run(h, [{ type: 'continue' }]);
+    }
+    expect(h.phase).toBe('elimination');
+    expect(run(h, [{ type: 'end' }])).toMatchObject({ phase: 'over', winner: 'crew' });
+    // already over: nothing happens
+    const over = run(g, [{ type: 'end' }]);
+    expect(reduce(over, { type: 'end' })).toBe(over);
+  });
+
   it('a right last-chance guess flips the result to the imposters', () => {
     const g = groupGame({ finalGuess: true });
     const caught = eliminateAll(g, g.players.filter((p) => p.role === 'imposter').map((p) => p.id));
@@ -474,34 +572,110 @@ describe('win conditions', () => {
 /* ─── Scoring ──────────────────────────────────────────────────────────────── */
 
 describe('scoring', () => {
-  it('awards win, survival and spotting points once each', () => {
+  const role = (g: GameState, id: string) => g.players.find((p) => p.id === id)!.role;
+  const pointsOf = (g: GameState, id: string) => pointsForGame(g).find((p) => p.playerId === id)!.points;
+
+  it('crew: a round point, a spotted point and the win; counted on the board once', () => {
     let g = run(revealAll(deal(6, { votingMethod: 'private', autoImposters: false, imposters: 1 })), [{ type: 'start-voting' }]);
     const imp = g.players.find((p) => p.role === 'imposter')!.id;
     // everyone but the imposter votes for the imposter; the imposter votes for someone else
     g = privateVote(g, (voter, c) => (voter === imp ? c.find((x) => x !== imp)! : imp));
     g = run(g, [{ type: 'resolve' }, { type: 'continue' }]);
     expect(g).toMatchObject({ phase: 'over', winner: 'crew' });
-    const pts = pointsForGame(g);
-    expect(pts.find((p) => p.playerId === imp)!.points).toBe(0);
-    for (const p of pts.filter((x) => x.playerId !== imp)) expect(p.points).toBe(3); // 2 win + 1 spotted
+    expect(pointsOf(g, imp)).toBe(0);
+    const crewPts = POINTS.crewRound + POINTS.spotted + POINTS.crewWin;
+    for (const p of pointsForGame(g).filter((x) => x.playerId !== imp)) expect(p.points).toBe(crewPts);
+    const crewItems = pointsForGame(g).find((x) => x.playerId !== imp)!.items.map((i) => i.label);
+    const impName = g.players.find((p) => p.id === imp)!.name;
+    expect(crewItems).toEqual([`Vote 1: imposter ${impName} caught`, 'Vote 1: voted for an imposter in secret', 'The crew won the game']);
 
     const board = applyGame(EMPTY_BOARD, g);
     expect(board.games).toBe(1);
     expect(applyGame(board, g)).toBe(board); // the same game never counts twice
     const someone = board.players[g.players.find((p) => p.role === 'crew')!.name.toLowerCase()];
-    expect(someone).toMatchObject({ points: 3, games: 1, crewWins: 1, imposterWins: 0 });
+    expect(someone).toMatchObject({ points: crewPts, games: 1, crewWins: 1, imposterWins: 0 });
   });
 
-  it('gives surviving imposters their bonus', () => {
+  it('imposters earn double: 2 a round they survive and 4 for the win', () => {
+    expect(POINTS.imposterRound).toBe(2 * POINTS.crewRound);
+    expect(POINTS.imposterWin).toBe(2 * POINTS.crewWin);
     const g = revealAll(deal(6, { votingMethod: 'group', autoImposters: false, imposters: 2 }));
     let h = g;
     for (const id of g.players.filter((p) => p.role === 'crew').slice(0, 2).map((p) => p.id)) {
       h = run(h, [{ type: 'start-voting' }, { type: 'group-eliminate', targetId: id }, { type: 'continue' }]);
     }
     expect(h.winner).toBe('imposter');
-    for (const p of pointsForGame(h).filter((x) => h.players.find((y) => y.id === x.playerId)!.role === 'imposter')) {
-      expect(p.points).toBe(3);
-    }
+    for (const p of h.players) expect(pointsOf(h, p.id)).toBe(p.role === 'imposter' ? 2 * POINTS.imposterRound + POINTS.imposterWin : 0);
+    expect(applyGame(EMPTY_BOARD, h).players[h.players.find((p) => p.role === 'imposter')!.name.toLowerCase()]).toMatchObject({ imposterWins: 1 });
+  });
+
+  it('a vote that puts nobody out goes to the imposters', () => {
+    let g = revealAll(deal(6, { votingMethod: 'group', autoImposters: false, imposters: 1 }));
+    g = run(g, [{ type: 'start-voting' }, { type: 'group-eliminate', targetId: null }]);
+    expect(g.phase).toBe('discussion');
+    for (const p of g.players) expect(pointsOf(g, p.id)).toBe(p.role === 'imposter' ? POINTS.imposterRound : 0);
+  });
+
+  it('points add up round by round during the game, and ending early banks them', () => {
+    let g = revealAll(deal(8, { votingMethod: 'group', autoImposters: false, imposters: 2 }));
+    const [impA, impB] = g.players.filter((p) => p.role === 'imposter').map((p) => p.id);
+    const crewA = g.players.find((p) => p.role === 'crew')!.id;
+    // vote 1: a crew member out → imposters' round
+    g = run(g, [{ type: 'start-voting' }, { type: 'group-eliminate', targetId: crewA }, { type: 'continue' }]);
+    expect(pointsOf(g, impA)).toBe(POINTS.imposterRound);
+    // vote 2: an imposter out → crew's round, but not for the crew member already out
+    g = run(g, [{ type: 'start-voting' }, { type: 'group-eliminate', targetId: impA }]);
+    const crewIn = g.players.find((p) => p.role === 'crew' && !p.eliminated)!.id;
+    expect(pointsOf(g, crewIn)).toBe(POINTS.crewRound);
+    expect(pointsOf(g, crewA)).toBe(0);
+    expect(applyGame(EMPTY_BOARD, g)).toBe(EMPTY_BOARD); // nothing on the board until the game ends
+    // the host ends it here: impB is still hidden, so the imposters win
+    const ended = run(g, [{ type: 'continue' }, { type: 'end' }]);
+    expect(ended).toMatchObject({ phase: 'over', winner: 'imposter' });
+    expect(pointsOf(ended, impB)).toBe(POINTS.imposterRound + POINTS.imposterWin);
+    expect(pointsOf(ended, impA)).toBe(POINTS.imposterRound + POINTS.imposterWin);
+    expect(pointsOf(ended, crewIn)).toBe(POINTS.crewRound);
+    // every point says what it was for, and the items add up to the total
+    const labels = (id: string) => pointsForGame(ended).find((p) => p.playerId === id)!.items.map((i) => `${i.label} +${i.points}`);
+    const nameOf = (id: string) => ended.players.find((p) => p.id === id)!.name;
+    expect(labels(impB)).toEqual([`Vote 1: survived, ${nameOf(crewA)} (crew) voted out +2`, 'The imposters won the game +4']);
+    expect(labels(crewIn)).toEqual([`Vote 2: imposter ${nameOf(impA)} caught +1`]);
+    for (const p of pointsForGame(ended)) expect(p.items.reduce((n, i) => n + i.points, 0)).toBe(p.points);
+    const board = applyGame(EMPTY_BOARD, ended);
+    expect(board.players[g.players.find((p) => p.id === crewIn)!.name.toLowerCase()].points).toBe(POINTS.crewRound);
+    // the board keeps each game's scorecard, most points first, with its words
+    const [rec] = board.history;
+    expect(board.history).toHaveLength(1);
+    expect(rec).toMatchObject({ id: ended.id, number: 1, winner: 'imposter', category: ended.pair.category, crewWord: ended.pair.crewWord, imposterWord: ended.pair.imposterWord });
+    expect(rec.rows[0]).toMatchObject({ role: 'imposter', points: POINTS.imposterRound + POINTS.imposterWin });
+    expect(rec.rows.map((r) => r.points)).toEqual([...rec.rows.map((r) => r.points)].sort((x, y) => y - x));
+    expect(restoreScores(JSON.stringify(board)).history).toEqual(board.history);
+    expect(restoreScores(JSON.stringify({ ...board, history: [{ rows: 'junk' }, rec] })).history).toEqual([rec]);
+    expect(role(ended, impB)).toBe('imposter');
+  });
+
+  it('keeps every game on the board game by game, numbered, up to the limit', () => {
+    const finished = (seed: number) => run(revealAll(deal(6, { votingMethod: 'group' }, seed)), [{ type: 'end' }]);
+    let board = EMPTY_BOARD;
+    const games = [1, 2, 3].map(finished);
+    for (const g of games) board = applyGame(board, g, 1000 + games.indexOf(g));
+    board = applyGame(board, games[0]); // counting a game twice changes nothing
+    expect(board.games).toBe(3);
+    expect(board.history.map((h) => [h.number, h.id, h.at])).toEqual(games.map((g, i) => [i + 1, g.id, 1000 + i]));
+    for (const h of board.history) expect(h.rows.every((r) => r.role === 'crew' || r.role === 'imposter')).toBe(true);
+    for (let s = 4; s <= HISTORY_LIMIT + 5; s++) board = applyGame(board, finished(s));
+    expect(board.games).toBe(HISTORY_LIMIT + 5);
+    expect(board.history).toHaveLength(HISTORY_LIMIT);
+    expect(board.history[board.history.length - 1].number).toBe(HISTORY_LIMIT + 5);
+  });
+
+  it('restores an older board that kept only the last scorecard', () => {
+    const rows = [{ name: 'Mona', role: 'imposter', points: 6, items: [] }];
+    const old = { games: 4, players: {}, counted: [], last: { winner: 'imposter', rows } };
+    const b = restoreScores(JSON.stringify(old));
+    expect(b).not.toHaveProperty('last');
+    expect(b.history).toEqual([expect.objectContaining({ number: 4, winner: 'imposter', rows })]);
+    expect(restoreScores(JSON.stringify({ games: 1, players: {}, counted: [] })).history).toEqual([]);
   });
 });
 
@@ -531,9 +705,10 @@ describe('persistence', () => {
   });
 
   it('fills in settings that were added after the data was saved', () => {
-    const s = normalizeSettings({ mode: 'roles', timerSeconds: 'oops', categoryIds: ['fruits'] });
+    const s = normalizeSettings({ mode: 'roles', clueRounds: 'oops', timerSeconds: 60, categoryIds: ['fruits'] });
     expect(s.mode).toBe('roles');
-    expect(s.timerSeconds).toBe(DEFAULT_SETTINGS.timerSeconds);
+    expect(s.clueRounds).toBe(DEFAULT_SETTINGS.clueRounds);
+    expect(s).not.toHaveProperty('timerSeconds'); // the timer was removed
     expect(s.categoryIds).toEqual(['fruits']);
     expect(s.tieRule).toBe(DEFAULT_SETTINGS.tieRule);
   });
@@ -577,14 +752,22 @@ describe('word pairs', () => {
     expect(importCustomPairs('nope', [], () => 'x').error).toMatch(/JSON/);
   });
 
-  it('ships a deck of 25 categories with 15+ related, distinct pairs each', () => {
+  it('ships a deck of 25 categories with 8+ related, distinct pairs at every level', () => {
     const cats = categoryList(DECK);
     expect(cats).toHaveLength(25);
-    for (const c of cats) expect(c.count).toBeGreaterThanOrEqual(15);
+    for (const c of cats) {
+      for (const level of ['easy', 'medium', 'hard']) {
+        const n = DECK.filter((p) => p.categoryId === c.id && p.difficulty === level).length;
+        expect(n, `${c.id} ${level}`).toBeGreaterThanOrEqual(8);
+      }
+    }
     const keys = new Set<string>();
     for (const p of DECK) {
       expect(p.wordA.trim().toLowerCase()).not.toBe(p.wordB.trim().toLowerCase());
       expect(['easy', 'medium', 'hard']).toContain(p.difficulty);
+      expect(p.hint.split(' ').length, p.hint).toBeLessThanOrEqual(8);
+      const hintWords = p.hint.toLowerCase().split(/[^a-z0-9+#]+/);
+      for (const w of [p.wordA, p.wordB]) if (!w.includes(' ')) expect(hintWords, `${w} in "${p.hint}"`).not.toContain(w.toLowerCase());
       const k = [p.wordA.toLowerCase(), p.wordB.toLowerCase()].sort().join('|');
       expect(keys.has(k), `duplicate pair ${k}`).toBe(false);
       keys.add(k);

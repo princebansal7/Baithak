@@ -8,7 +8,7 @@ import { newId, randomInt, Rng, secureRandom, shuffle } from './random';
 import { selectPair } from './words';
 import {
   CustomPairDraft, GamePlayer, GameState, Role, RosterPlayer, SecretCard, Settings, Tally,
-  TieRule, TimerState, VoteRecord, VotingState, WordPair,
+  TieRule, VoteRecord, VotingState, WordPair,
 } from './types';
 
 /* ─── Dealing a game ───────────────────────────────────────────────────────── */
@@ -96,7 +96,6 @@ export function createGame(args: NewGameArgs): { game: GameState; recent: string
     roundInCycle: 0,
     speakerOrder: [],
     speakerIndex: 0,
-    timer: freshTimer(settings.timerSeconds),
     voteNumber: 0,
     voting: null,
     results: null,
@@ -163,35 +162,10 @@ export function checkWinner(g: Pick<GameState, 'players' | 'settings' | 'voteNum
   if (imps === 0) return { winner: 'crew', reason: 'Every imposter was caught.' };
   if (imps >= crew) return { winner: 'imposter', reason: 'The imposters now match the crew in number.' };
   if (g.settings.surviveVotes > 0 && g.voteNumber >= g.settings.surviveVotes) {
-    return { winner: 'imposter', reason: `The imposters survived ${g.settings.surviveVotes} vote${g.settings.surviveVotes > 1 ? 's' : ''}.` };
+    const n = g.settings.surviveVotes;
+    return { winner: 'imposter', reason: n === 1 ? 'The only vote is done and not every imposter was caught.' : `All ${n} votes are done and not every imposter was caught.` };
   }
   return null;
-}
-
-/* ─── Timer: an absolute end time, so backgrounding the tab can't make it drift ── */
-
-export const freshTimer = (seconds: number): TimerState => ({ durationMs: seconds * 1000, endsAt: null, remainingMs: seconds * 1000 });
-
-export const timerRemaining = (t: TimerState, now: number): number =>
-  t.endsAt === null ? Math.max(0, t.remainingMs) : Math.max(0, t.endsAt - now);
-
-export const timerRunning = (t: TimerState, now: number): boolean => t.endsAt !== null && t.endsAt > now;
-
-export function timerStep(t: TimerState, op: 'start' | 'pause' | 'reset' | 'end', now: number): TimerState {
-  if (t.durationMs <= 0) return t;
-  switch (op) {
-    case 'start': {
-      if (t.endsAt !== null) return t;
-      const left = t.remainingMs > 0 ? t.remainingMs : t.durationMs;
-      return { ...t, endsAt: now + left, remainingMs: left };
-    }
-    case 'pause':
-      return t.endsAt === null ? t : { ...t, endsAt: null, remainingMs: Math.max(0, t.endsAt - now) };
-    case 'reset':
-      return { ...t, endsAt: null, remainingMs: t.durationMs };
-    case 'end':
-      return { ...t, endsAt: null, remainingMs: 0 };
-  }
 }
 
 /* ─── Moving the game along ────────────────────────────────────────────────── */
@@ -204,7 +178,6 @@ export type GameAction =
   | { type: 'privacy' }
   | { type: 'next-speaker' }
   | { type: 'next-round' }
-  | { type: 'timer'; op: 'start' | 'pause' | 'reset' | 'end'; now: number }
   | { type: 'start-voting' }
   | { type: 'voter-ready' }
   | { type: 'cast'; targetId: string }
@@ -214,7 +187,9 @@ export type GameAction =
   | { type: 'continue' }
   | { type: 'guess'; correct: boolean }
   | { type: 'notes'; text: string }
-  | { type: 'dismiss-notice' };
+  | { type: 'dismiss-notice' }
+  /** the host ends the game now: points so far count, and imposters not caught win */
+  | { type: 'end' };
 
 /** Can this voter vote on the current ballot, for this target? Returns an error message or null. */
 export function ballotError(v: VotingState, voterId: string, targetId: string): string | null {
@@ -227,29 +202,26 @@ export function ballotError(v: VotingState, voterId: string, targetId: string): 
 
 function startRound(g: GameState, rng: Rng, newCycle: boolean): GameState {
   const speakers = g.players.filter((p) => !p.eliminated || g.settings.eliminatedCanClue).map((p) => p.id);
-  // seats go round in roster order, starting from a random player
-  const start = randomInt(speakers.length, rng);
   return {
     ...g,
     phase: 'discussion',
     round: g.round + 1,
     roundInCycle: newCycle ? 1 : g.roundInCycle + 1,
-    speakerOrder: [...speakers.slice(start), ...speakers.slice(0, start)],
+    // a fresh random clue order every round
+    speakerOrder: shuffle(speakers, rng),
     speakerIndex: 0,
-    timer: freshTimer(g.settings.timerSeconds),
     voting: null,
     results: null,
   };
 }
 
-function startVoting(g: GameState, candidates: string[], revote: boolean): GameState {
+function startVoting(g: GameState, candidates: string[], revote: boolean, rng: Rng): GameState {
   const voters = g.players.filter((p) => !p.eliminated || g.settings.eliminatedCanVote).map((p) => p.id);
   return {
     ...g,
     phase: 'voting',
-    // the round timer stops for the vote; the next round starts a fresh one
-    timer: { ...g.timer, endsAt: null },
-    voting: { method: g.settings.votingMethod, revote, candidates, voters, index: 0, step: 'pass', ballots: [] },
+    // random voting order, and a random order on the ballot, so seats give nothing away
+    voting: { method: g.settings.votingMethod, revote, candidates: shuffle(candidates, rng), voters: shuffle(voters, rng), index: 0, step: 'pass', ballots: [] },
     results: null,
   };
 }
@@ -282,7 +254,7 @@ function eliminate(g: GameState, targetId: string): GameState {
 }
 
 function finish(g: GameState, winner: Role, reason: string): GameState {
-  return { ...g, phase: 'over', winner, winReason: reason, voting: null, timer: { ...g.timer, endsAt: null } };
+  return { ...g, phase: 'over', winner, winReason: reason, voting: null };
 }
 
 /** After a vote that put nobody out: maybe the imposters have now survived long enough. */
@@ -316,11 +288,10 @@ export function reduce(g: GameState, a: GameAction, rng: Rng = secureRandom): Ga
     case 'next-speaker':
       return g.phase === 'discussion' && g.speakerIndex < g.speakerOrder.length ? { ...g, speakerIndex: g.speakerIndex + 1 } : g;
     case 'next-round':
-      return g.phase === 'discussion' ? startRound(g, rng, false) : g;
-    case 'timer':
-      return g.phase === 'discussion' ? { ...g, timer: timerStep(g.timer, a.op, a.now) } : g;
+      // clueRounds is the most clue rounds before each vote
+      return g.phase === 'discussion' && g.roundInCycle < g.settings.clueRounds ? startRound(g, rng, false) : g;
     case 'start-voting':
-      return g.phase === 'discussion' ? startVoting(g, activePlayers(g).map((p) => p.id), false) : g;
+      return g.phase === 'discussion' ? startVoting(g, activePlayers(g).map((p) => p.id), false, rng) : g;
 
     /* private voting */
     case 'voter-ready':
@@ -359,7 +330,7 @@ export function reduce(g: GameState, a: GameAction, rng: Rng = secureRandom): Ga
       switch (a.rule) {
         case 'revote': {
           const withRecord = { ...g, history: [...g.history, record(g, 'revote', null)] };
-          return startVoting(withRecord, r.top, true);
+          return startVoting(withRecord, r.top, true, rng);
         }
         case 'discuss':
           return startRound({ ...g, history: [...g.history, record(g, 'discuss', null)] }, rng, true);
@@ -390,5 +361,14 @@ export function reduce(g: GameState, a: GameAction, rng: Rng = secureRandom): Ga
       return { ...g, notes: a.text.slice(0, 2000) };
     case 'dismiss-notice':
       return g.notice ? { ...g, notice: null } : g;
+
+    case 'end': {
+      if (g.phase === 'over') return g;
+      // a vote in progress is dropped; finished votes keep their points
+      const w = checkWinner(g);
+      if (w) return finish(g, w.winner, w.reason);
+      const hidden = activePlayers(g).filter((p) => p.role === 'imposter').length;
+      return finish(g, 'imposter', `The game was ended early with ${hidden} imposter${hidden > 1 ? 's' : ''} still not caught.`);
+    }
   }
 }

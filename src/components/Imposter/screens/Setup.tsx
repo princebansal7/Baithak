@@ -1,13 +1,14 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { motion } from 'framer-motion';
 import {
-  AlertTriangle, ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Check, Crown, Pencil, Play, Plus, Save, Trash2, X,
+  AlertTriangle, ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Check, Crown, Pencil, Play, Plus, Save, Trash2, VenetianMask, X,
 } from 'lucide-react';
 import {
   imposterCount, maxImposters, MAX_NAME, MAX_PLAYERS, MIN_PLAYERS, parseNames, participants, recommendedImposters,
   SetupIssue, validateName,
 } from '../engine/setup';
 import { CategoryInfo, RANDOM_MIX } from '../engine/words';
+import { categoryIcon } from '../categoryIcons';
 import { CustomPairDraft, RosterPlayer, Settings } from '../engine/types';
 import { resizeNames } from '../../../constants/players';
 import PlayerCount from '../../PlayerCount';
@@ -29,7 +30,6 @@ const STEPS: { id: Step; label: string }[] = [
   { id: 'review', label: 'Start' },
 ];
 
-const timerLabel = (s: number) => (s === 0 ? 'Off' : s < 60 ? `${s}s` : `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`);
 
 interface SetupProps {
   roster: RosterState;
@@ -48,11 +48,47 @@ interface SetupProps {
   onManageWords: () => void;
 }
 
+/**
+ * How many imposters: recommended for the player count until the host picks a number.
+ * Never more than maxImposters, so the imposters always start outnumbered.
+ */
+const ImposterPicker: React.FC<{ n: number; settings: Settings; setSettings: SetupProps['setSettings']; withIcon?: boolean }> = ({ n, settings, setSettings, withIcon }) => {
+  const players = Math.max(n, MIN_PLAYERS);
+  const rec = recommendedImposters(players);
+  const max = maxImposters(players);
+  const k = imposterCount(settings, players);
+  return (
+    <div>
+      <Stepper
+        label="Imposters"
+        icon={withIcon ? <VenetianMask size={19} /> : undefined}
+        hint={`${settings.autoImposters ? 'Recommended' : `Your pick (recommended: ${rec})`}. ${max === 1 ? `Only 1 with ${players} players.` : `1 to ${max} with ${players} players.`}`}
+        value={k}
+        min={1}
+        max={max}
+        onChange={(v) => setSettings((s) => ({ ...s, autoImposters: false, imposters: v }))}
+      />
+      {!settings.autoImposters && (
+        <button className={`text-sm font-semibold text-crimson-600 dark:text-crimson-400 hover:underline ${withIcon ? 'ml-[52px]' : ''}`} onClick={() => setSettings((s) => ({ ...s, autoImposters: true }))}>
+          Use the recommended number ({rec})
+        </button>
+      )}
+    </div>
+  );
+};
+
 export const Setup: React.FC<SetupProps> = (props) => {
-  const { roster, settings, issues, onStart, onExit } = props;
+  const { roster, settings, setSettings, issues, onStart, onExit } = props;
   const [step, setStep] = useState<Step>('players');
   const idx = STEPS.findIndex((s) => s.id === step);
   const n = participants(roster.players, roster.hostId, roster.hostPlays).length;
+
+  // Fewer players can mean fewer imposters allowed: bring the host's pick down with them.
+  useEffect(() => {
+    if (!settings.autoImposters && n >= MIN_PLAYERS && settings.imposters > maxImposters(n)) {
+      setSettings((s) => ({ ...s, imposters: maxImposters(n) }));
+    }
+  }, [n, settings.autoImposters, settings.imposters, setSettings]);
   const errors = issues.filter((i) => i.level === 'error');
 
   const canLeave: Record<Step, string | null> = {
@@ -129,7 +165,7 @@ export const Setup: React.FC<SetupProps> = (props) => {
 
 /* ─── Step 1: players and host ─────────────────────────────────────────────── */
 
-const PlayersStep: React.FC<SetupProps> = ({ roster, setRoster, settings, makeId }) => {
+const PlayersStep: React.FC<SetupProps> = ({ roster, setRoster, settings, setSettings, makeId }) => {
   const [draft, setDraft] = useState('');
   const [message, setMessage] = useState<{ text: string; error: boolean } | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -186,6 +222,8 @@ const PlayersStep: React.FC<SetupProps> = ({ roster, setRoster, settings, makeId
   };
 
   const k = n >= MIN_PLAYERS ? imposterCount(settings, n) : 0;
+  // the next three default names nobody is using yet
+  const suggestions = resizeNames(players.map((p) => p.name), players.length + 3).slice(players.length).join(', ');
 
   return (
     <div className="flex flex-col gap-4">
@@ -202,12 +240,15 @@ const PlayersStep: React.FC<SetupProps> = ({ roster, setRoster, settings, makeId
             onChange={setCount}
             hint="5 to 12 is best. Names fill in for you; double-click one to rename."
           />
+          <div className="mt-2 border-t border-[var(--border-color)] pt-1">
+            <ImposterPicker n={n} settings={settings} setSettings={setSettings} withIcon />
+          </div>
         </div>
         <p className="hint mt-4">Or add your own names (optional). Paste several separated by commas.</p>
         <div className="flex gap-2 mt-2">
           <input
             className="field !min-h-[52px] !text-base"
-            placeholder="Name, or Asha, Ben, Chetan"
+            placeholder={`Name, or ${suggestions}`}
             value={draft}
             onChange={(e) => { setDraft(e.target.value); setMessage(null); }}
             onKeyDown={(e) => e.key === 'Enter' && add()}
@@ -290,7 +331,7 @@ const PlayersStep: React.FC<SetupProps> = ({ roster, setRoster, settings, makeId
 
       {n >= MIN_PLAYERS && (
         <p className="text-center text-stone-600 dark:text-stone-300">
-          <b>{n}</b> players → <b>{k}</b> imposter{k > 1 ? 's' : ''} and <b>{n - k}</b> crew. You can change this under Rules.
+          <b>{n}</b> players → <b>{k}</b> imposter{k > 1 ? 's' : ''} and <b>{n - k}</b> crew.
         </p>
       )}
     </div>
@@ -332,8 +373,9 @@ const WordsStep: React.FC<SetupProps> = ({ settings, setSettings, categories, av
           </div>
           <p className="hint mt-1">Pick one or several. Each game draws a random category from your picks.</p>
           <div className="mt-4 grid grid-cols-2 sm:grid-cols-3 gap-2" role="group" aria-label="Categories">
-            {[{ id: RANDOM_MIX, name: 'Random Mix', emoji: '🎲', count: total }, ...categories].map((c) => {
+            {[{ id: RANDOM_MIX, name: 'Random Mix', count: total }, ...categories].map((c) => {
               const on = c.id === RANDOM_MIX ? mix : !mix && settings.categoryIds.includes(c.id);
+              const Icon = categoryIcon(c.id);
               return (
                 <button
                   key={c.id}
@@ -343,7 +385,7 @@ const WordsStep: React.FC<SetupProps> = ({ settings, setSettings, categories, av
                     ${on ? 'border-crimson-600 bg-crimson-50 dark:bg-crimson-500/15 dark:border-crimson-400' : 'border-transparent bg-[var(--raised)] hover:border-[var(--border-color)]'}
                     ${c.id === RANDOM_MIX ? 'col-span-2 sm:col-span-3' : ''}`}
                 >
-                  <span className="text-xl" aria-hidden>{c.emoji}</span>
+                  <Icon size={20} strokeWidth={1.75} aria-hidden className={`flex-shrink-0 ${on ? 'text-crimson-600 dark:text-crimson-400' : 'text-stone-500 dark:text-stone-400'}`} />
                   <span className="flex-1 min-w-0">
                     <span className="block font-semibold leading-tight text-stone-900 dark:text-stone-50 truncate">
                       {c.name}{c.id === RANDOM_MIX && <span className="font-normal text-stone-500 dark:text-stone-400"> · any category</span>}
@@ -434,8 +476,8 @@ const Section: React.FC<{ title: string; children: React.ReactNode }> = ({ title
 const RulesStep: React.FC<SetupProps> = ({ roster, settings, setSettings }) => {
   const set = <K extends keyof Settings>(k: K) => (v: Settings[K]) => setSettings((s) => ({ ...s, [k]: v }));
   const n = participants(roster.players, roster.hostId, roster.hostPlays).length;
-  const rec = recommendedImposters(Math.max(n, MIN_PLAYERS));
-  const max = maxImposters(Math.max(n, MIN_PLAYERS));
+  // with one imposter there's nobody to see
+  const solo = imposterCount(settings, Math.max(n, MIN_PLAYERS)) === 1;
   const knows = settings.mode === 'informed' || settings.mode === 'roles';
   const isPrivate = settings.votingMethod === 'private';
 
@@ -471,18 +513,10 @@ const RulesStep: React.FC<SetupProps> = ({ roster, settings, setSettings }) => {
       </div>
 
       <Section title="Imposters">
-        <Toggle
-          label={`Recommended number (${rec})`}
-          hint="1 for 3–5 players, 2 for 6–9, 3 for 10 or more"
-          checked={settings.autoImposters}
-          onChange={(v) => setSettings((s) => ({ ...s, autoImposters: v, imposters: v ? s.imposters : rec }))}
-        />
-        {!settings.autoImposters && (
-          <Stepper label="Imposters" hint={`At most ${max} with ${n} players`} value={Math.min(settings.imposters, max)} min={1} max={max} onChange={set('imposters')} />
-        )}
+        <ImposterPicker n={n} settings={settings} setSettings={setSettings} />
         {knows && (
           <>
-            <Toggle label="Imposters see each other" hint="Each imposter is told who the other imposters are." checked={settings.imposterTeammates} onChange={set('imposterTeammates')} />
+            <Toggle label="Imposters see each other" hint={solo ? 'Needs 2 or more imposters.' : 'Each imposter is told who the other imposters are.'} checked={!solo && settings.imposterTeammates} disabled={solo} onChange={set('imposterTeammates')} />
             <Toggle label="Hint for imposters" hint="Imposters also see a line about how the two words are linked." checked={settings.imposterHint} onChange={set('imposterHint')} />
           </>
         )}
@@ -493,7 +527,7 @@ const RulesStep: React.FC<SetupProps> = ({ roster, settings, setSettings }) => {
               <Seg label="What imposters get" value={settings.blankClue} onChange={set('blankClue')}
                 options={[{ id: 'nothing', label: 'Nothing' }, { id: 'category', label: 'The category' }, { id: 'hint', label: 'A hint' }]} />
             </div>
-            <Toggle label="Imposters see each other" checked={settings.imposterTeammates} onChange={set('imposterTeammates')} />
+            <Toggle label="Imposters see each other" hint={solo ? 'Needs 2 or more imposters.' : undefined} checked={!solo && settings.imposterTeammates} disabled={solo} onChange={set('imposterTeammates')} />
           </>
         )}
       </Section>
@@ -507,11 +541,26 @@ const RulesStep: React.FC<SetupProps> = ({ roster, settings, setSettings }) => {
           onChange={set('showCategory')}
         />
         <Toggle label="Shuffle who goes first" hint="Pass the phone in a random order, not seating order." checked={settings.randomRevealOrder} onChange={set('randomRevealOrder')} />
-        <Stepper label="Clue rounds before voting" value={settings.clueRounds} min={1} max={5} onChange={set('clueRounds')} />
-        <Stepper label="Round timer" hint="Optional countdown for each round" value={settings.timerSeconds} min={0} max={600} step={15} format={timerLabel} onChange={set('timerSeconds')} />
+        <Stepper
+          label="Clue rounds before voting"
+          hint={settings.clueRounds === 1
+            ? 'Everyone gives one clue, then you vote. Raise this to allow extra clue rounds when the group is unsure.'
+            : `Up to ${settings.clueRounds} rounds of clues before each vote, for when the group is unsure. You can always vote sooner.`}
+          value={settings.clueRounds}
+          min={1}
+          max={5}
+          onChange={set('clueRounds')}
+        />
       </Section>
 
       <Section title="Voting">
+        <Stepper
+          label="Voting rounds"
+          hint={settings.surviveVotes === 0 ? 'No limit (∞): keep voting until every imposter is caught.' : `The game ends after ${settings.surviveVotes === 1 ? 'one vote' : `${settings.surviveVotes} votes`}. Imposters not caught by then win.`}
+          value={settings.surviveVotes} min={0} max={10}
+          format={(v) => (v === 0 ? '∞' : String(v))}
+          onChange={set('surviveVotes')}
+        />
         <div className="py-3">
           <Seg label="Voting method" value={settings.votingMethod} onChange={set('votingMethod')}
             options={[{ id: 'group', label: 'Out loud' }, { id: 'private', label: 'Secret, on the phone' }]} />
@@ -548,7 +597,6 @@ const RulesStep: React.FC<SetupProps> = ({ roster, settings, setSettings }) => {
         <Toggle label="Reveal roles when someone is out" hint="Otherwise roles stay hidden until the end." checked={settings.revealOnElimination} onChange={set('revealOnElimination')} />
         <Toggle label="Eliminated players still give clues" checked={settings.eliminatedCanClue} onChange={set('eliminatedCanClue')} />
         <Toggle label="Imposters' last guess" hint="When the last imposter is caught, the imposters get one guess at the crew's word. Right, and they win." checked={settings.finalGuess} onChange={set('finalGuess')} />
-        <Stepper label="Imposters win after surviving" hint="Number of votes, or off" value={settings.surviveVotes} min={0} max={10} format={(v) => (v === 0 ? 'Off' : `${v} vote${v > 1 ? 's' : ''}`)} onChange={set('surviveVotes')} />
         <Toggle label="Keep score" hint="Points go on the leaderboard in this browser." checked={settings.scoring} onChange={set('scoring')} />
       </Section>
     </div>
@@ -577,10 +625,10 @@ const ReviewStep: React.FC<SetupProps & { onEdit: (s: Step) => void }> = ({ rost
       value: settings.wordSource === 'custom' ? 'Your own pair' : `${catNames}${settings.difficulty !== 'any' ? `, ${settings.difficulty}` : ''}`,
       step: 'words',
     },
-    { label: 'Clues', value: `${settings.clueRounds} round${settings.clueRounds > 1 ? 's' : ''} before voting, ${settings.timerSeconds ? `${timerLabel(settings.timerSeconds)} timer` : 'no timer'}`, step: 'rules' },
+    { label: 'Clues', value: settings.clueRounds > 1 ? `Up to ${settings.clueRounds} rounds before each vote` : '1 round before each vote', step: 'rules' },
     {
       label: 'Voting',
-      value: settings.votingMethod === 'group' ? 'Out loud, host taps' : `Secret on the phone, ties: ${TIE_RULES.find((t) => t.id === settings.tieRule)?.name.toLowerCase()}`,
+      value: `${settings.surviveVotes === 0 ? 'Until every imposter is caught' : `${settings.surviveVotes} round${settings.surviveVotes > 1 ? 's' : ''}`}; ${settings.votingMethod === 'group' ? 'out loud, host taps' : `secret on the phone, ties: ${TIE_RULES.find((t) => t.id === settings.tieRule)?.name.toLowerCase()}`}`,
       step: 'rules',
     },
     {
@@ -590,7 +638,6 @@ const ReviewStep: React.FC<SetupProps & { onEdit: (s: Step) => void }> = ({ rost
         settings.mode !== 'mystery' && settings.showCategory && 'category shown',
         settings.revealOnElimination ? 'roles shown when out' : 'roles hidden till the end',
         settings.finalGuess && "imposters' last guess",
-        settings.surviveVotes > 0 && `imposters win after ${settings.surviveVotes} votes`,
         settings.scoring && 'scoring on',
       ].filter(Boolean).join(', '),
       step: 'rules',

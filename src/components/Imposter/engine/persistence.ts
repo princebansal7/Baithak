@@ -6,7 +6,7 @@
  * determined snoop.
  */
 import { DEFAULT_SETTINGS } from './setup';
-import { EMPTY_BOARD, Scoreboard } from './scoring';
+import { EMPTY_BOARD, GameRecord, Scoreboard } from './scoring';
 import { GameState, Phase, Settings } from './types';
 
 export const STORAGE = {
@@ -54,7 +54,7 @@ export function restoreGame(json: string | null): GameState | null {
     Array.isArray(g.players) && g.players.length >= 3 &&
     g.players.every((p) => p && typeof p.id === 'string' && typeof p.name === 'string' && (p.role === 'crew' || p.role === 'imposter')) &&
     g.pair && typeof g.pair.crewWord === 'string' &&
-    Array.isArray(g.revealOrder) && Array.isArray(g.history) && g.timer && typeof g.timer.durationMs === 'number';
+    Array.isArray(g.revealOrder) && Array.isArray(g.history);
   if (!ok) return null;
   if ((g.phase === 'voting' || g.phase === 'results') && !g.voting) return null;
 
@@ -71,7 +71,19 @@ export function restoreGame(json: string | null): GameState | null {
 export function restoreScores(json: string | null): Scoreboard {
   try {
     const b = json ? JSON.parse(json) : null;
-    if (b && typeof b.games === 'number' && b.players && typeof b.players === 'object' && Array.isArray(b.counted)) return b;
+    if (b && typeof b.games === 'number' && b.players && typeof b.players === 'object' && Array.isArray(b.counted)) {
+      // game-by-game history is extra: drop a damaged game rather than the whole board
+      const okRows = (rows: unknown) => Array.isArray(rows) && rows.every((r) => r && typeof r.name === 'string' && typeof r.points === 'number' && Array.isArray(r.items));
+      let history: GameRecord[] = Array.isArray(b.history)
+        ? b.history.filter((h: GameRecord) => h && typeof h.number === 'number' && (h.winner === 'crew' || h.winner === 'imposter') && okRows(h.rows))
+        : [];
+      // boards saved before the history kept only the last game's scorecard
+      if (!Array.isArray(b.history) && b.last && (b.last.winner === 'crew' || b.last.winner === 'imposter') && okRows(b.last.rows)) {
+        history = [{ id: 'earlier', number: b.games, at: 0, winner: b.last.winner, category: '', crewWord: '', imposterWord: null, rows: b.last.rows }];
+      }
+      delete b.last;
+      return { ...b, history };
+    }
   } catch {
     /* fall through */
   }
