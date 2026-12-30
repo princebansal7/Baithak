@@ -1,5 +1,7 @@
 # Baithak
 
+[![Deployment check](https://github.com/princebansal7/Baithak/actions/workflows/deploy.yml/badge.svg)](https://github.com/princebansal7/Baithak/actions/workflows/deploy.yml)
+
 A collection of party games, picking tools and a little festival fireworks show for when your group can't decide (or just wants to play). Built with React, TypeScript, and Tailwind CSS.
 
 ## Games
