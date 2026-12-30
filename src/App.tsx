@@ -4,7 +4,7 @@ import { Choice, SpinResult } from './types';
 import { useLocalStorage } from './hooks/useLocalStorage';
 import { useTheme } from './hooks/useTheme';
 import { generateId } from './utils/id';
-import { DEFAULT_PARTY_CHOICES } from './constants/presets';
+import { DEFAULT_PARTY_CHOICES, isOldDefaultWheel } from './constants/presets';
 import Header from './components/Header';
 import Landing from './components/Landing/Landing';
 import { gameById } from './constants/games';
@@ -32,6 +32,10 @@ const App: React.FC = () => {
   // ── Wheel state ──────────────────────────────────────────────────────────
   const [choices, setChoices] = useLocalStorage<Choice[]>('stw-choices', DEFAULT_PARTY_CHOICES);
   const [history, setHistory] = useLocalStorage<SpinResult[]>('stw-history', []);
+  // A wheel still on the old untouched defaults moves to the new ones; edited wheels are kept.
+  useEffect(() => {
+    if (isOldDefaultWheel(choices)) setChoices(DEFAULT_PARTY_CHOICES);
+  }, []);
   const [winner, setWinner] = useState<Choice | null>(null);
   const [showEdgeCase, setShowEdgeCase] = useState(false);
   const [edgePrimary, setEdgePrimary] = useState<Choice | null>(null);
