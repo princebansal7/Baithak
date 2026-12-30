@@ -18,12 +18,12 @@ import {
 import { restrictToVerticalAxis } from '@dnd-kit/modifiers';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Plus, Trash2, Import, Target } from 'lucide-react';
-import { Choice } from '../types';
-import { generateId } from '../utils/id';
-import { getColorForIndex } from '../constants/colors';
+import { Choice } from './types';
+import { generateId } from '../../utils/id';
+import { getColorForIndex } from '../../constants/colors';
 import ChoiceItem from './ChoiceItem';
 import BulkImportModal from './BulkImportModal';
-import { ParsedChoice } from '../utils/parseChoices';
+import { ParsedChoice } from './parseChoices';
 
 interface ChoicePanelProps {
   choices: Choice[];

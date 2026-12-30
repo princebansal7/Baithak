@@ -1,7 +1,7 @@
 import React from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { HelpCircle, X } from 'lucide-react';
-import { Choice } from '../types';
+import { Choice } from './types';
 
 interface EdgeCaseModalProps {
   primary: Choice | null;

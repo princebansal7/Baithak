@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import ReactDOM from 'react-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { X, Check, Import, AlertCircle } from 'lucide-react';
-import { parseChoiceLines, ParsedChoice } from '../utils/parseChoices';
+import { parseChoiceLines, ParsedChoice } from './parseChoices';
 
 interface BulkImportModalProps {
   onImport: (choices: ParsedChoice[], mode: 'append' | 'replace') => void;

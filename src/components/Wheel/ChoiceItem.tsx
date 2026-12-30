@@ -2,7 +2,7 @@ import React, { useState, useRef, useEffect } from 'react';
 import { useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import { GripVertical, Pencil, Trash2, Check, X } from 'lucide-react';
-import { Choice } from '../types';
+import { Choice } from './types';
 
 interface ChoiceItemProps {
   choice: Choice;

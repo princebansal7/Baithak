@@ -1,6 +1,6 @@
 import React from 'react';
 import { motion } from 'framer-motion';
-import { SpinResult } from '../types';
+import { SpinResult } from './types';
 
 interface StatisticsPanelProps {
   history: SpinResult[];

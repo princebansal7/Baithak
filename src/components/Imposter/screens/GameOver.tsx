@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
 import { Home, RotateCcw, Settings2, Trophy, Users, VenetianMask } from 'lucide-react';
 import { playerById } from '../engine/engine';
@@ -17,6 +17,9 @@ interface Props {
   playWin: () => void;
 }
 
+/** Games already celebrated, so coming back to this screen (e.g. from the leaderboard) stays quiet. */
+const celebrated = new Set<string>();
+
 export const GameOver: React.FC<Props> = ({ game, onPlayAgain, onSettings, onHome, onLeaderboard, playWin }) => {
   const reduce = useReducedMotion();
   const impsWon = game.winner === 'imposter';
@@ -28,11 +31,17 @@ export const GameOver: React.FC<Props> = ({ game, onPlayAgain, onSettings, onHom
   const status = (p: GamePlayer) => (p.eliminated ? `Out in vote ${p.outInVote}` : 'Made it to the end');
   const rounds = roundWinners(game);
 
-  useEffect(() => { playWin(); }, [playWin]);
+  // the sound and confetti happen once per game, the first time this screen shows
+  const [firstShow] = useState(() => !celebrated.has(game.id));
+  useEffect(() => {
+    if (celebrated.has(game.id)) return;
+    celebrated.add(game.id);
+    playWin();
+  }, [game.id, playWin]);
 
   return (
     <div className="max-w-3xl mx-auto flex flex-col gap-4">
-      {!reduce && <Confetti />}
+      {firstShow && !reduce && <Confetti />}
       <motion.div initial={reduce ? false : { scale: 0.92, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ type: 'spring', stiffness: 240, damping: 18 }}>
         <Stage tone={impsWon ? 'danger' : 'neutral'} className="px-5 py-9 sm:py-12 text-center">
           <div className="flex justify-center">

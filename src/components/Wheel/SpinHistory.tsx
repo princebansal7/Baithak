@@ -1,7 +1,7 @@
 import React from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Trash2 } from 'lucide-react';
-import { SpinResult } from '../types';
+import { SpinResult } from './types';
 
 interface SpinHistoryProps {
   history: SpinResult[];

@@ -1,8 +1,8 @@
 import React, { useRef, useEffect, useCallback, useState } from 'react';
 import { Zap, Square } from 'lucide-react';
-import { Choice } from '../types';
-import { useSound } from '../hooks/useSound';
-import { getSegmentAtRotation, isNearBoundary, easeOutQuint } from '../utils/wheelMath';
+import { Choice } from './types';
+import { useSound } from '../../hooks/useSound';
+import { getSegmentAtRotation, isNearBoundary, easeOutQuint } from './wheelMath';
 
 interface SpinWheelProps {
   choices: Choice[];

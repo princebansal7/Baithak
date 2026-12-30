@@ -1,6 +1,6 @@
-import { Choice } from '../types';
-import { generateId } from '../utils/id';
-import { getColorForIndex } from './colors';
+import { Choice } from './types';
+import { generateId } from '../../utils/id';
+import { getColorForIndex } from '../../constants/colors';
 
 export const PARTY_DESCRIPTIONS: Record<string, string> = {
   'Hot Seat':          'Answer every question the group fires at you for one minute. No skipping!',

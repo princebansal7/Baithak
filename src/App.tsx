@@ -1,21 +1,13 @@
-import React, { useState, useCallback, useEffect } from 'react';
+import React from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { Choice, SpinResult } from './types';
 import { useLocalStorage } from './hooks/useLocalStorage';
 import { useTheme } from './hooks/useTheme';
-import { generateId } from './utils/id';
-import { DEFAULT_PARTY_CHOICES, isOldDefaultWheel } from './constants/presets';
 import Header from './components/Header';
 import Landing from './components/Landing/Landing';
 import { gameById } from './constants/games';
 import { useRoute } from './hooks/useRoute';
 import Footer from './components/Footer';
-import SpinWheel from './components/SpinWheel';
-import ChoicePanel from './components/ChoicePanel';
-import ResultModal from './components/ResultModal';
-import EdgeCaseModal from './components/EdgeCaseModal';
-import SpinHistory from './components/SpinHistory';
-import StatisticsPanel from './components/StatisticsPanel';
+import WheelGame from './components/Wheel/WheelGame';
 import SpinBottleGame from './components/SpinBottle/SpinBottleGame';
 import FluidColorGame from './components/FluidColor/FluidColorGame';
 import ComboGame from './components/Combo/ComboGame';
@@ -27,59 +19,6 @@ const App: React.FC = () => {
   const { theme, toggleTheme, isDark } = useTheme();
   const [soundEnabled, setSoundEnabled] = useLocalStorage('stw-sound', true);
   const { route, navigate } = useRoute();
-  const [wheelTab, setWheelTab] = useState<'choices' | 'history' | 'stats'>('choices');
-
-  // ── Wheel state ──────────────────────────────────────────────────────────
-  const [choices, setChoices] = useLocalStorage<Choice[]>('stw-choices', DEFAULT_PARTY_CHOICES);
-  const [history, setHistory] = useLocalStorage<SpinResult[]>('stw-history', []);
-  // A wheel still on the old untouched defaults moves to the new ones; edited wheels are kept.
-  useEffect(() => {
-    if (isOldDefaultWheel(choices)) setChoices(DEFAULT_PARTY_CHOICES);
-  }, []);
-  const [winner, setWinner] = useState<Choice | null>(null);
-  const [showEdgeCase, setShowEdgeCase] = useState(false);
-  const [edgePrimary, setEdgePrimary] = useState<Choice | null>(null);
-  const [edgeAdjacent, setEdgeAdjacent] = useState<Choice | null>(null);
-
-  useEffect(() => {
-    setWinner(null);
-    setShowEdgeCase(false);
-    setEdgePrimary(null);
-    setEdgeAdjacent(null);
-  }, [route]);
-
-  const recordResult = useCallback(
-    (choice: Choice) => {
-      const result: SpinResult = { id: generateId(), choice, timestamp: Date.now() };
-      setHistory((prev) => [...prev.slice(-99), result]);
-    },
-    [setHistory]
-  );
-
-  const handleSpinComplete = useCallback(
-    (win: Choice, edge: { near: boolean; adjacentIndex: number }) => {
-      if (edge.near && edge.adjacentIndex >= 0) {
-        setEdgePrimary(win);
-        setEdgeAdjacent(choices[edge.adjacentIndex]);
-        setShowEdgeCase(true);
-      } else {
-        recordResult(win);
-        setWinner(win);
-      }
-    },
-    [choices, recordResult]
-  );
-
-  const handleEdgeSelect = useCallback(
-    (choice: Choice) => {
-      setShowEdgeCase(false);
-      setEdgePrimary(null);
-      setEdgeAdjacent(null);
-      recordResult(choice);
-      setWinner(choice);
-    },
-    [recordResult]
-  );
 
   const page = route === 'home' ? null : gameById(route);
   const fullBleed = route === 'fluid' || route === 'fireworks';
@@ -125,55 +64,10 @@ const App: React.FC = () => {
                   <p className="text-stone-500 dark:text-stone-400">{page.about}</p>
                 </div>
 
-                {route === 'wheel' && (
-                  <div className="grid lg:grid-cols-[minmax(0,1fr)_380px] gap-5 items-start">
-                    <div className="glass-card p-4 sm:p-8">
-                      <div className="w-full mx-auto" style={{ maxWidth: 560 }}>
-                        <SpinWheel
-                          choices={choices}
-                          onSpinComplete={handleSpinComplete}
-                          soundEnabled={soundEnabled}
-                          isDark={isDark}
-                        />
-                      </div>
-                    </div>
-
-                    {/* Side panel: Choices / History / Stats */}
-                    <aside className="glass-card flex flex-col overflow-hidden lg:sticky lg:top-20" style={{ height: 'clamp(420px, calc(100vh - 7rem), 760px)' }}>
-                      <div className="p-3 pb-0">
-                        <div className="seg w-full" role="tablist" aria-label="Wheel panel">
-                          {([['choices', `Choices (${choices.length})`], ['history', 'History'], ['stats', 'Stats']] as const).map(([id, label]) => (
-                            <button
-                              key={id}
-                              role="tab"
-                              aria-selected={wheelTab === id}
-                              onClick={() => setWheelTab(id)}
-                              className="seg-item"
-                            >
-                              {label}
-                            </button>
-                          ))}
-                        </div>
-                      </div>
-                      <div className="flex-1 min-h-0 flex flex-col p-4">
-                        {wheelTab === 'choices' && <ChoicePanel choices={choices} onChange={setChoices} />}
-                        {wheelTab === 'history' && <SpinHistory history={history} onClear={() => setHistory([])} />}
-                        {wheelTab === 'stats' && <StatisticsPanel history={history} />}
-                      </div>
-                    </aside>
-                  </div>
-                )}
-
+                {route === 'wheel' && <WheelGame soundEnabled={soundEnabled} isDark={isDark} />}
                 {route === 'bottle' && <SpinBottleGame soundEnabled={soundEnabled} isDark={isDark} />}
                 {route === 'dict' && <PictionaryGame soundEnabled={soundEnabled} />}
-                {route === 'combo' && (
-                  <ComboGame
-                    choices={choices}
-                    onRecordResult={recordResult}
-                    soundEnabled={soundEnabled}
-                    isDark={isDark}
-                  />
-                )}
+                {route === 'combo' && <ComboGame soundEnabled={soundEnabled} isDark={isDark} />}
               </div>
             )}
           </motion.div>
@@ -181,19 +75,6 @@ const App: React.FC = () => {
       </main>
 
       <Footer />
-
-      {showEdgeCase && edgePrimary && edgeAdjacent && (
-        <EdgeCaseModal
-          primary={edgePrimary}
-          adjacent={edgeAdjacent}
-          onSelect={handleEdgeSelect}
-          onClose={() => { setShowEdgeCase(false); setEdgePrimary(null); setEdgeAdjacent(null); }}
-        />
-      )}
-      <ResultModal
-        winner={winner}
-        onClose={() => setWinner(null)}
-      />
     </div>
   );
 };

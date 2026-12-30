@@ -1,22 +1,23 @@
 import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { ArrowRight, RotateCcw, Check } from 'lucide-react';
-import { Choice } from '../../types';
+import { Choice } from '../Wheel/types';
 import SpinBottleGame from '../SpinBottle/SpinBottleGame';
 import { Player } from '../SpinBottle/PeopleSetup';
-import SpinWheel from '../SpinWheel';
-import EdgeCaseModal from '../EdgeCaseModal';
+import SpinWheel from '../Wheel/SpinWheel';
+import EdgeCaseModal from '../Wheel/EdgeCaseModal';
 import Confetti from '../Confetti';
+import { useWheel } from '../Wheel/useWheel';
 
 interface ComboGameProps {
-  choices: Choice[];
-  onRecordResult: (choice: Choice) => void;
   soundEnabled: boolean;
   isDark: boolean;
 }
 
 type Step = 'bottle' | 'wheel' | 'result';
 
-const ComboGame: React.FC<ComboGameProps> = ({ choices, onRecordResult, soundEnabled, isDark }) => {
+const ComboGame: React.FC<ComboGameProps> = ({ soundEnabled, isDark }) => {
+  // the wheel's choices and history, shared with Spin Wheel
+  const { choices, recordResult: onRecordResult } = useWheel();
   const [step, setStep] = useState<Step>('bottle');
   const [currentPlayer, setCurrentPlayer] = useState<Player | null>(null);
   const [currentChoice, setCurrentChoice] = useState<Choice | null>(null);

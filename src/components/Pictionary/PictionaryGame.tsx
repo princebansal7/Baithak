@@ -5,7 +5,7 @@ import { useLocalStorage } from '../../hooks/useLocalStorage';
 import { useSound } from '../../hooks/useSound';
 import { generateId } from '../../utils/id';
 import Confetti from '../Confetti';
-import { WORDS, DIFFICULTIES, Difficulty } from '../../constants/words';
+import { WORDS, DIFFICULTIES, Difficulty } from './words';
 import { DEFAULT_PLAYER_COUNT, resizeNames } from '../../constants/players';
 import PlayerCount from '../PlayerCount';
 import EditableName from '../EditableName';

@@ -1,8 +1,8 @@
 import React, { useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { X, Trophy } from 'lucide-react';
-import { Choice } from '../types';
-import Confetti from './Confetti';
+import { Choice } from './types';
+import Confetti from '../Confetti';
 
 interface ResultModalProps {
   winner: Choice | null;

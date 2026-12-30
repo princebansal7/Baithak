@@ -3,7 +3,7 @@ import react from '@vitejs/plugin-react';
 
 export default defineConfig({
   plugins: [react()],
-  // VITE_BASE_URL is set in CI to the GitHub Pages sub-path, e.g. /Spinner/
+  // VITE_BASE_URL is set in CI to the GitHub Pages sub-path, e.g. /<repo-name>/
   base: process.env.VITE_BASE_URL ?? './',
   build: {
     rollupOptions: {

@@ -37,3 +37,32 @@ npm run dev
 ```
 
 Build for production with `npm run build`. Run the unit tests with `npm test`.
+
+## Project structure
+
+```
+src/
+  main.tsx               entry point (also starts the 2-hour idle clearing)
+  App.tsx                page frame: header, footer, and which game shows for the URL
+  index.css              Tailwind setup and shared styles
+  components/
+    Header.tsx, Footer.tsx                     site chrome
+    Confetti.tsx, PlayerCount.tsx, EditableName.tsx   shared by several games
+    Landing/             home page (the rug and the bottle that picks a game)
+    Wheel/               Spin Wheel: WheelGame, the wheel, choices panel, history, stats, default choices
+    SpinBottle/          Spin Bottle
+    Combo/               bottle then wheel (uses Wheel/useWheel for the shared choices)
+    Pictionary/          Pictionary, with its word list in words.ts
+    Imposter/            Imposter: engine/ (game logic, tested), screens/, data/wordPairs.ts
+    FluidColor/          Color Splash
+    Fireworks/           Fireworks
+  constants/             games list (names, URLs), default player names, colours
+  hooks/                 saved state, routing, sound, theme
+  utils/                 ids and the session clearing
+  types/                 the shared Theme type
+public/                  static files served as-is (icons, sounds, robots.txt, sitemap, share image)
+```
+
+Each game lives in its own folder under `src/components/`; anything at the top of `components/`, or in `constants/`, `hooks/` and `utils/`, is shared. Tests sit next to the code they test (`*.test.ts`).
+
+Pushing to `main` deploys to GitHub Pages through `.github/workflows/deploy.yml` (`npm ci`, then `npm run build`, which type-checks before building).

@@ -35,7 +35,7 @@ jobs:
         run: npm run build
         env:
           # Set this repo variable in GitHub → Settings → Variables → Actions
-          # to your Pages path, e.g.  /Spinner/
+          # to your Pages path, e.g.  /<repo-name>/
           VITE_BASE_URL: ${{ vars.VITE_BASE_URL }}
 
       - name: Upload Pages artifact
