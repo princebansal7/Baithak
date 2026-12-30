@@ -2,9 +2,10 @@ import React, { useState } from 'react';
 import ReactDOM from 'react-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { X, Check, Import, AlertCircle } from 'lucide-react';
+import { parseChoiceLines, ParsedChoice } from '../utils/parseChoices';
 
 interface BulkImportModalProps {
-  onImport: (labels: string[], mode: 'append' | 'replace') => void;
+  onImport: (choices: ParsedChoice[], mode: 'append' | 'replace') => void;
   onClose: () => void;
 }
 
@@ -12,10 +13,8 @@ const BulkImportModal: React.FC<BulkImportModalProps> = ({ onImport, onClose }) 
   const [text, setText] = useState('');
   const [mode, setMode] = useState<'replace' | 'append'>('append');
 
-  const parsed = text
-    .split('\n')
-    .map((l) => l.trim())
-    .filter((l) => l.length > 0);
+  const parsed = parseChoiceLines(text);
+  const described = parsed.filter((c) => c.description).length;
 
   const handleImport = () => {
     if (parsed.length === 0) return;
@@ -58,7 +57,7 @@ const BulkImportModal: React.FC<BulkImportModalProps> = ({ onImport, onClose }) 
               </div>
               <div>
                 <h3 className="font-display text-xl leading-none text-stone-900 dark:text-white">Paste a list</h3>
-                <p className="text-sm text-stone-500 dark:text-stone-400 mt-1">One choice per line</p>
+                <p className="text-sm text-stone-500 dark:text-stone-400 mt-1">One choice per line. A description is optional: add it after a colon.</p>
               </div>
             </div>
             <button
@@ -73,15 +72,15 @@ const BulkImportModal: React.FC<BulkImportModalProps> = ({ onImport, onClose }) 
           <textarea
             value={text}
             onChange={(e) => setText(e.target.value)}
-            placeholder={"Pizza\nBiryani\nDosa\nMomos"}
+            placeholder={'Pizza\nBiryani\nHot Seat: Answer every question for a minute\nCharades: Act out a movie, no talking'}
             className="field h-40 !py-3 resize-none"
-            aria-label="Paste choices, one per line"
+            aria-label="Paste choices, one per line, with an optional description after a colon"
           />
 
           <div className="flex items-center gap-2 mt-3 min-h-[20px]">
             {parsed.length > 0 ? (
               <span className="text-sm text-emerald-700 dark:text-emerald-400 flex items-center gap-1">
-                {parsed.length} choice{parsed.length !== 1 ? 's' : ''} found
+                {parsed.length} choice{parsed.length !== 1 ? 's' : ''} found{described > 0 && `, ${described} with a description`}
               </span>
             ) : text.length > 0 ? (
               <span className="text-sm text-crimson-600 dark:text-crimson-400 flex items-center gap-1">

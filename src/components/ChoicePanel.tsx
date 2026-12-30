@@ -23,6 +23,7 @@ import { generateId } from '../utils/id';
 import { getColorForIndex } from '../constants/colors';
 import ChoiceItem from './ChoiceItem';
 import BulkImportModal from './BulkImportModal';
+import { ParsedChoice } from '../utils/parseChoices';
 
 interface ChoicePanelProps {
   choices: Choice[];
@@ -101,10 +102,11 @@ const ChoicePanel: React.FC<ChoicePanelProps> = ({ choices, onChange }) => {
   );
 
   const handleBulkImport = useCallback(
-    (labels: string[], mode: 'append' | 'replace') => {
-      const newChoices: Choice[] = labels.map((label, i) => ({
+    (items: ParsedChoice[], mode: 'append' | 'replace') => {
+      const newChoices: Choice[] = items.map(({ label, description }, i) => ({
         id: generateId(),
         label,
+        ...(description ? { description } : {}),
         color: getColorForIndex(mode === 'append' ? choices.length + i : i),
       }));
       onChange(mode === 'replace' ? newChoices : [...choices, ...newChoices]);
